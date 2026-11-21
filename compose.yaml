@@ -1,0 +1,10 @@
+services:
+  article-rewriter:
+    build: .
+    container_name: article-rewriter
+    restart: unless-stopped
+    init: true
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
+    volumes:
+      - ./storage:/app/storage

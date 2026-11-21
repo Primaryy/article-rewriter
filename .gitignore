@@ -1,0 +1,15 @@
+# Python virtual environments and bytecode
+venv/
+.venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+
+# Local runtime data, API credentials, logs, and downloaded/generated images
+storage/
+backend/storage/
+
+# Local environment files
+.env
+.env.*
+!.env.example

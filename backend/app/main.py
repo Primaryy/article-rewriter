@@ -1,0 +1,534 @@
+import os
+import asyncio
+import datetime
+from pathlib import Path
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse, StreamingResponse
+import json
+from typing import Callable, Optional
+
+from .config import load_config, save_config, AppConfig, STORAGE_DIR, IMAGES_DIR
+from .schemas import (
+    ParseRequest, ParseResponse,
+    RewriteRequest, RewriteResponse,
+    AuditResponse, FixRequest, FixResponse,
+    HotspotItem, HotspotListResponse, HotspotConfig, PushLogItem,
+    ExecutionLogItem
+)
+from .services.scraper import ArticleScraper
+from .services.rewriter import ArticleRewriter
+from .services.image_generator import AIImageSynthesizer
+from .services.auditor import ArticleAuditor
+from .services.hotspot import HotspotService
+
+app = FastAPI(title="智写头条 · AI文章转写与质检工作台", version="1.0.0")
+
+# 跨域支持
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+scraper = ArticleScraper()
+rewriter = ArticleRewriter()
+image_synth = AIImageSynthesizer()
+auditor = ArticleAuditor()
+hotspot_svc = HotspotService()
+
+FRONTEND_DIR = Path(__file__).resolve().parent.parent.parent / "frontend"
+FRONTEND_DIR.mkdir(parents=True, exist_ok=True)
+
+
+@app.on_event("startup")
+async def startup_event():
+    asyncio.create_task(hotspot_scheduler_loop())
+
+
+async def hotspot_scheduler_loop():
+    """后台常驻定时检测循环：每天准时执行热点拉取与推送"""
+    while True:
+        try:
+            cfg = hotspot_svc.load_config()
+            if cfg.enabled:
+                now = datetime.datetime.now()
+                current_hm = now.strftime("%H:%M")
+                today_str = now.strftime("%Y-%m-%d")
+                if current_hm == cfg.daily_time and cfg.last_push_date != today_str:
+                    print(f"[Scheduler] 命中每日推送时间 {cfg.daily_time}，正在生成热点推送与简报...")
+                    await hotspot_svc.trigger_daily_push(is_manual=False)
+        except Exception as e:
+            print(f"[Scheduler] 定时检测异常: {e}")
+        await asyncio.sleep(30)
+
+
+# 1. 配置管理接口
+@app.get("/api/config", response_model=AppConfig)
+async def get_configuration():
+    return load_config()
+
+
+@app.post("/api/config", response_model=AppConfig)
+async def update_configuration(cfg: AppConfig):
+    return save_config(cfg)
+
+
+@app.post("/api/config/test-image")
+async def test_image_configuration():
+    """测试生图 Base URL 与 API Key 连接有效性与模型权限"""
+    from .services.llm_client import LLMClient
+    client = LLMClient()
+    return await client.test_image_connection()
+
+
+# 2. 文章解析接口
+@app.post("/api/parse", response_model=ParseResponse)
+async def parse_article(req: ParseRequest):
+    if req.url:
+        try:
+            title, content, images, is_official, source_name, reason = await scraper.fetch_and_parse(req.url)
+            word_count = len(content.replace(" ", "").replace("\n", ""))
+            return ParseResponse(
+                success=True,
+                title=title or "未命名文章",
+                content=content,
+                word_count=word_count,
+                image_count=len(images),
+                images=images,
+                source_url=req.url,
+                is_official=is_official,
+                detected_source=source_name,
+                official_reason=reason
+            )
+        except Exception as e:
+            return ParseResponse(
+                success=False,
+                title="",
+                content="",
+                word_count=0,
+                image_count=0,
+                error=str(e)
+            )
+    elif req.raw_content:
+        title = req.raw_title or "手动输入文章"
+        word_count = len(req.raw_content.replace(" ", "").replace("\n", ""))
+        is_official, source_name, reason = scraper.detect_official_source(title, req.raw_content)
+        return ParseResponse(
+            success=True,
+            title=title,
+            content=req.raw_content,
+            word_count=word_count,
+            image_count=0,
+            images=[],
+            is_official=is_official,
+            detected_source=source_name,
+            official_reason=reason
+        )
+    else:
+        raise HTTPException(status_code=400, detail="请提供文章 URL 或直接输入正文内容")
+
+
+# 3. 智能转写与配图流水线核心（支持流式实时推送与传统阻塞返回）
+async def execute_rewrite_pipeline(req: RewriteRequest, on_log: Optional[Callable] = None) -> RewriteResponse:
+    logs: List[ExecutionLogItem] = []
+
+    def add_log(stage: str, level: str, title: str, message: str, details: str = None):
+        ts = datetime.datetime.now().strftime("%H:%M:%S")
+        item = ExecutionLogItem(
+            timestamp=ts,
+            stage=stage,
+            level=level,
+            title=title,
+            message=message,
+            details=details
+        )
+        logs.append(item)
+        if on_log:
+            try:
+                on_log(item)
+            except Exception:
+                pass
+
+    try:
+        # 步骤 1: 素材与策略参数解析
+        add_log(
+            stage="parse",
+            level="info",
+            title="[步骤 1/6] 素材与策略参数解析",
+            message=f"已读取输入素材（标题：{req.title[:30]}...），目标格式：{'微头条' if req.content_type == 'micro_headline' else '文章'}，策略模式：{req.quality_tier}，标题风格：{req.title_mode}。"
+        )
+
+        # 步骤 2: 信源场景识别与引语风控
+        is_official = req.scene == "political_authoritative"
+        add_log(
+            stage="scene",
+            level="success" if is_official else "info",
+            title="[步骤 2/6] 信源场景与风控策略匹配",
+            message=f"识别为【{'官方时政权威文稿' if is_official else '大众商业/科技科普资讯'}】，按【{'微头条短动态' if req.content_type == 'micro_headline' else '文章'}】格式处理。"
+        )
+
+        # 步骤 3: 头条爆款模型重构生成初稿
+        add_log(
+            stage="rewrite",
+            level="info",
+            title=f"[步骤 3/6] 生成{'微头条' if req.content_type == 'micro_headline' else '文章'}初稿",
+            message="正在按所选发布格式组织内容，并核对来源事实..."
+        )
+        titles, content, summary, tags, source_note = await rewriter.rewrite(
+            title=req.title,
+            content=req.content,
+            scene=req.scene,
+            title_mode=req.title_mode,
+            quality_tier=req.quality_tier,
+            source_name=req.source_name or "权威信源",
+            include_source_note=req.include_source_note,
+            content_type=req.content_type
+        )
+
+        selected_title = titles[0] if titles else req.title
+        add_log(
+            stage="rewrite",
+            level="success",
+            title="[步骤 3/6] 初稿生成完成",
+            message=f"初稿生成完成，正文约 {len(content)} 字，目标格式：{'微头条' if req.content_type == 'micro_headline' else '文章'}。"
+        )
+
+        # 步骤 4: 双维度 AI 质检初审
+        add_log(
+            stage="audit",
+            level="info",
+            title="[步骤 4/6] 启动双维度 AI 质检初审",
+            message="正在从【红线合规风控 (0违规)】与【头条爆款读者打分 (100分制)】两个维度严格体检..."
+        )
+        audit_res = await auditor.audit(
+            selected_title,
+            content,
+            req.scene,
+            source_title=req.title,
+            source_content=req.content,
+            content_type=req.content_type
+        )
+        final_audit = audit_res
+
+        dim_str = " · ".join([f"{d.name}:{d.score}/{d.max_score}分" for d in audit_res.dimensions])
+        add_log(
+            stage="audit",
+            level="success" if audit_res.passed_gate else "warning",
+            title=f"[步骤 4/6] 初审打分完成：{audit_res.total_score} 分",
+            message=f"维度得分：{dim_str}。违规词检测：{len(audit_res.violations)} 处。扣分诊断：{len(audit_res.diagnosis)} 项。"
+        )
+
+        # 步骤 5: 90 分门禁审查与自动回炉提分
+        if req.content_type == "micro_headline":
+            add_log(
+                stage="gate",
+                level="success" if audit_res.success and not audit_res.violations else "warning",
+                title="[步骤 5/6] 微头条质检完成",
+                message="已完成合规与事实风险检查；微头条不触发长文章 90 分自动回炉。"
+            )
+        elif audit_res.success and not audit_res.passed_gate:
+            add_log(
+                stage="gate",
+                level="warning",
+                title="[步骤 5/6] 90 分门禁触发：启动自动回炉提分重塑",
+                message=f"初审得分 {audit_res.total_score} 分（门禁阈值 90 分），携带 {len(audit_res.diagnosis)} 条诊断扣分建议自动启动重构提分..."
+            )
+            try:
+                fix_res = await auditor.fix_and_boost(
+                    title=selected_title,
+                    content=content,
+                    scene=req.scene,
+                    fix_type="all",
+                    violations=audit_res.violations,
+                    diagnosis=audit_res.diagnosis,
+                    source_title=req.title,
+                    source_content=req.content
+                )
+                if fix_res.success:
+                    content = fix_res.content
+                    selected_title = fix_res.title
+                    if fix_res.summary:
+                        summary = fix_res.summary
+                    if fix_res.tags:
+                        tags = fix_res.tags
+                    if titles:
+                        titles[0] = selected_title
+                    if fix_res.audit_result:
+                        final_audit = fix_res.audit_result
+
+                    if final_audit.passed_gate:
+                        add_log(
+                            stage="gate",
+                            level="success",
+                            title=f"[步骤 5/6] 自动提分完成：最终得分 {final_audit.total_score} 分 🎉",
+                            message=f"文章经针对性重构，成功突破 90 分门禁！合规违规词已全部清零。"
+                        )
+                    else:
+                        add_log(
+                            stage="gate",
+                            level="warning",
+                            title=f"[步骤 5/6] 自动提分完成：复测得分 {final_audit.total_score} 分",
+                            message=f"重构后复测得分提升至 {final_audit.total_score} 分（未满 90 分门禁）。已生成专项诊断，可在右侧随时点击“一键优化提分至 90+ 分”进一步调优。"
+                        )
+            except Exception as e:
+                add_log(
+                    stage="gate",
+                    level="error",
+                    title="[步骤 5/6] 自动提分回炉异常",
+                    message=f"回炉过程异常: {e}，系统已保留当前最佳初稿并继续产出。"
+                )
+        elif audit_res.success:
+            add_log(
+                stage="gate",
+                level="success",
+                title=f"[步骤 5/6] 90 分门禁一次性通过 🎉",
+                message=f"初稿表现卓越，综合得分 {audit_res.total_score} 分，零违规零风险，直接放行。"
+            )
+        else:
+            add_log(
+                stage="gate",
+                level="error",
+                title="[步骤 5/6] 质检未完成：不执行自动提分",
+                message=audit_res.error or "AI 质检结果不可用，文章不会标记为通过。"
+            )
+
+        # 步骤 6: 智能配图与图文混排（支持优先全网找图/AI补齐）
+        generated_images = []
+        if req.generate_images and req.content_type == "article":
+            pref_text = {
+                "web_first": "优先全网/原文找图（不足AI补齐）",
+                "web_only": "仅全网/原文真实配图（0消耗Token）",
+                "ai_only": "纯 AI 深度原创生图"
+            }.get(req.image_source_preference, "优先全网/原文找图")
+            add_log(
+                stage="image",
+                level="info",
+                title="[步骤 6/6] 启动多级智能配图与图文混排",
+                message=f"配图模式：{req.image_mode} 图流，来源偏好：【{pref_text}】，画风：{req.image_style}。正在分层检索真实实拍与渲染..."
+            )
+            try:
+                content, generated_images, img_logs = await image_synth.generate_and_insert_images(
+                    content=content,
+                    image_mode=req.image_mode,
+                    image_style=req.image_style,
+                    fallback_images=req.fallback_cached_images,
+                    image_source_preference=req.image_source_preference,
+                    article_title=selected_title,
+                    on_log=lambda il: add_log(
+                        stage=il.get("stage", "image"),
+                        level=il.get("level", "info"),
+                        title=il.get("title", "配图进度"),
+                        message=il.get("message", "")
+                    )
+                )
+            except Exception as e:
+                add_log(
+                    stage="image",
+                    level="warning",
+                    title="[步骤 6/6] 配图步骤异常",
+                    message=f"配图引擎未成功执行: {e}。如需使用 AI 生图，请在右上角设置中点击【测试生图】排查 API 权限。"
+                )
+        else:
+            add_log(
+                stage="image",
+                level="info",
+                title="[步骤 6/6] 跳过配图",
+                message="微头条按短动态交付，不自动配图。" if req.content_type == "micro_headline" else "用户未开启配图，文章将以清爽排版直接交付。"
+            )
+
+        word_count = len(content.replace(" ", "").replace("\n", ""))
+        read_time = max(1, word_count // 450)
+
+        add_log(
+            stage="complete",
+            level="success",
+            title="转写全链路执行完毕",
+            message=f"成文交付：字数 {word_count} 字，配图 {len(generated_images)} 张，质检得分 {final_audit.total_score} 分（{'门禁达成 ✅' if final_audit.passed_gate else '待优化 ⚠️'}）。"
+        )
+
+        return RewriteResponse(
+            success=True,
+            titles=titles,
+            selected_title=selected_title,
+            content_type=req.content_type,
+            content=content,
+            summary=summary,
+            tags=tags,
+            source_note=source_note,
+            images=generated_images,
+            word_count=word_count,
+            read_time_minutes=read_time,
+            audit_result=final_audit,
+            logs=logs
+        )
+    except Exception as e:
+        add_log(
+            stage="complete",
+            level="error",
+            title="转写任务异常中断",
+            message=str(e)
+        )
+        return RewriteResponse(
+            success=False,
+            logs=logs,
+            error=str(e)
+        )
+
+
+@app.post("/api/rewrite", response_model=RewriteResponse)
+async def rewrite_article(req: RewriteRequest):
+    return await execute_rewrite_pipeline(req)
+
+
+@app.post("/api/rewrite-stream")
+async def rewrite_article_stream(req: RewriteRequest):
+    async def sse_event_stream():
+        queue = asyncio.Queue()
+
+        def log_listener(log_item: ExecutionLogItem):
+            queue.put_nowait({"type": "log", "item": log_item.dict()})
+
+        async def worker():
+            try:
+                res = await execute_rewrite_pipeline(req, on_log=log_listener)
+                await queue.put({"type": "done", "data": res.dict()})
+            except Exception as e:
+                await queue.put({"type": "error", "error": str(e)})
+            finally:
+                await queue.put(None)
+
+        asyncio.create_task(worker())
+
+        while True:
+            msg = await queue.get()
+            if msg is None:
+                break
+            yield f"data: {json.dumps(msg, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(sse_event_stream(), media_type="text/event-stream")
+
+
+# 4. 双维度质检接口（读者 90 分门禁 + 平台合规）
+@app.post("/api/audit", response_model=AuditResponse)
+async def audit_article(req: RewriteRequest):
+    try:
+        res = await auditor.audit(
+            req.title,
+            req.content,
+            req.scene,
+            source_title=req.source_title or "",
+            source_content=req.source_content or "",
+            content_type=req.content_type
+        )
+        return res
+    except Exception as e:
+        return AuditResponse(
+            success=False,
+            total_score=0,
+            passed_gate=False,
+            error=str(e)
+        )
+
+
+# 5. 一键定向修复与提分接口
+@app.post("/api/fix", response_model=FixResponse)
+async def fix_and_boost_article(req: FixRequest):
+    try:
+        res = await auditor.fix_and_boost(
+            title=req.title,
+            content=req.content,
+            scene=req.scene,
+            content_type=req.content_type,
+            fix_type=req.fix_type,
+            violations=req.violations,
+            diagnosis=req.diagnosis,
+            source_title=req.source_title or "",
+            source_content=req.source_content or ""
+        )
+        return res
+    except Exception as e:
+        return FixResponse(
+            success=False,
+            title=req.title,
+            content=req.content,
+            error=str(e)
+        )
+
+
+# 6. 全网多平台热点雷达与定时推送接口 (参考今日热榜 TopHub 聚合，支持纯长图文文章过滤)
+@app.get("/api/hotspots", response_model=HotspotListResponse)
+async def get_hotspots(
+    platform: str = "all",
+    filter_type: str = "all",
+    kw: str = "",
+    only_articles: bool = True
+):
+    try:
+        return await hotspot_svc.get_hotspots(
+            platform=platform,
+            filter_type=filter_type,
+            kw=kw,
+            only_articles=only_articles
+        )
+    except Exception as e:
+        return HotspotListResponse(success=False, total=0, updated_at="", only_articles=only_articles, platforms=[], categories=[], items=[], error=str(e))
+
+
+@app.post("/api/hotspots/refresh", response_model=HotspotListResponse)
+async def refresh_hotspots(only_articles: bool = True):
+    try:
+        await hotspot_svc.refresh_all_hotspots()
+        return await hotspot_svc.get_hotspots(only_articles=only_articles)
+    except Exception as e:
+        return HotspotListResponse(success=False, total=0, updated_at="", only_articles=only_articles, categories=[], items=[], error=str(e))
+
+
+@app.get("/api/hotspots/config", response_model=HotspotConfig)
+async def get_hotspot_config():
+    return hotspot_svc.load_config()
+
+
+@app.post("/api/hotspots/config", response_model=HotspotConfig)
+async def update_hotspot_config(cfg: HotspotConfig):
+    return hotspot_svc.save_config(cfg)
+
+
+@app.post("/api/hotspots/push-now")
+async def trigger_push_now():
+    return await hotspot_svc.trigger_daily_push(is_manual=True)
+
+
+@app.get("/api/hotspots/push-logs")
+async def get_push_logs():
+    return hotspot_svc.get_push_logs()
+
+
+# 静态资源挂载
+app.mount("/storage/images", StaticFiles(directory=str(IMAGES_DIR)), name="images")
+
+
+@app.get("/favicon.ico")
+async def serve_favicon():
+    fav_file = FRONTEND_DIR / "favicon.svg"
+    if fav_file.exists():
+        return FileResponse(fav_file, media_type="image/svg+xml")
+    return {}
+
+
+@app.get("/")
+async def serve_index():
+    index_file = FRONTEND_DIR / "index.html"
+    if index_file.exists():
+        return FileResponse(
+            index_file, 
+            headers={
+                "Cache-Control": "no-cache, no-store, must-revalidate",
+                "Pragma": "no-cache",
+                "Expires": "0"
+            }
+        )
+    return {"message": "智写头条后端 API 服务运行中"}

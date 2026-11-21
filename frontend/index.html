@@ -1,0 +1,2590 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>智写头条 · AI文章转写与质检工作台</title>
+  <!-- 浏览器标签页精美品牌 Logo -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='grad' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23ef4444'/%3E%3Cstop offset='100%25' stop-color='%23be123c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23grad)'/%3E%3Ctext x='50%25' y='55%25' font-family='system-ui, -apple-system, sans-serif' font-weight='900' font-size='38' fill='%23ffffff' text-anchor='middle' dominant-baseline='middle'%3E头%3C/text%3E%3C/svg%3E">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --foreground: #0f172a;
+      --muted-foreground: #64748b;
+      --card: #ffffff;
+      --content: #f1f5f9;
+      --border: #e2e8f0;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #090d16;
+        --foreground: #f8fafc;
+        --muted-foreground: #94a3b8;
+        --card: #131c2e;
+        --content: #0d1524;
+        --border: #23314d;
+      }
+    }
+    .score-glow {
+      box-shadow: 0 0 25px rgba(245, 158, 11, 0.2);
+    }
+    .score-glow-success {
+      box-shadow: 0 0 30px rgba(34, 197, 94, 0.25);
+    }
+    /* 热榜排名专属徽章样式（杜绝 Tailwind 动态类漏编译导致白字白底变空块） */
+    .rank-top-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1px 6px;
+      font-size: 9px;
+      font-weight: 900;
+      line-height: 1.3;
+      border-radius: 4px;
+      background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%) !important;
+      color: #ffffff !important;
+      box-shadow: 0 1px 2px rgba(239, 68, 68, 0.35) !important;
+    }
+    .rank-normal-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1px 6px;
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 1.3;
+      border-radius: 4px;
+      background: #e2e8f0 !important;
+      color: #475569 !important;
+    }
+    @media (prefers-color-scheme: dark) {
+      .rank-normal-badge {
+        background: #1e293b !important;
+        color: #94a3b8 !important;
+      }
+    }
+    /* 彻底隐藏原生横向粗灰滚动条，保持精致界面与全兼容滚轮滑动 */
+    .scrollbar-none::-webkit-scrollbar,
+    .no-scrollbar::-webkit-scrollbar,
+    #hotspotPlatformContainer::-webkit-scrollbar {
+      display: none !important;
+      width: 0 !important;
+      height: 0 !important;
+    }
+    .scrollbar-none,
+    .no-scrollbar,
+    #hotspotPlatformContainer {
+      -ms-overflow-style: none !important; /* IE and Edge */
+      scrollbar-width: none !important; /* Firefox */
+    }
+    /* 优化全局微型滚动条，规避 Windows 经典 17px 灰色大滚动条遮挡文字 */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.25);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.5);
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen lg:h-screen lg:overflow-hidden flex flex-col font-sans select-none">
+
+  <!-- 顶部导航栏 -->
+  <header class="h-14 border-b border-[var(--border)] bg-[var(--card)] px-6 flex items-center justify-between sticky top-0 z-30 shadow-xs">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-red-500 to-rose-600 flex items-center justify-center text-white font-bold text-lg shadow-sm">
+        头
+      </div>
+      <div>
+        <h1 class="text-sm font-bold tracking-tight flex items-center gap-2">
+          智写头条 · AI 转写质检工作台
+          <span class="text-[10px] bg-red-500/10 text-red-500 font-semibold px-1.5 py-0.5 rounded border border-red-500/20">头条爆款版</span>
+        </h1>
+        <p class="text-[11px] text-[var(--muted-foreground)]">全源解析 · 智能重塑 · AI生图插图 · 90分门禁质检</p>
+      </div>
+    </div>
+
+    <!-- 中间状态指示 -->
+    <div class="hidden md:flex items-center gap-3 text-xs">
+      <div class="flex items-center gap-2 px-2.5 py-1 rounded-full bg-[var(--content)] border border-[var(--border)] text-[var(--muted-foreground)]">
+        <span id="cfgStatusDot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        <span>中转站: <strong id="topBaseUrl" class="text-[var(--foreground)]">未配置</strong></span>
+        <span class="text-[var(--border)]">|</span>
+        <span>文本: <strong id="topTextModel" class="text-[var(--foreground)]">deepseek-chat</strong></span>
+        <span class="text-[var(--border)]">|</span>
+        <span>生图: <strong id="topImageModel" class="text-[var(--foreground)]">dall-e-3</strong></span>
+      </div>
+    </div>
+
+    <!-- 右侧操作区 -->
+    <div class="flex items-center gap-2">
+      <button onclick="openHotspotPushModal()" class="px-3 py-1.5 rounded-lg border border-red-500/30 bg-red-500/10 hover:bg-red-500/15 text-xs flex items-center gap-1.5 font-medium text-red-600 transition-colors cursor-pointer">
+        <span class="flex h-2 w-2 relative">
+          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+          <span class="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+        </span>
+        <span id="headerPushScheduleLabel">⏰ 每日推送 (08:30)</span>
+      </button>
+      <button onclick="openSettingsModal()" class="px-3 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--content)] text-xs flex items-center gap-1.5 font-medium transition-colors cursor-pointer">
+        <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+        </svg>
+        API / 中转站配置
+      </button>
+      <a href="https://mp.toutiao.com" target="_blank" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-medium flex items-center gap-1 shadow-sm transition-colors">
+        <span>进入头条后台</span>
+        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+      </a>
+    </div>
+  </header>
+
+  <!-- 主体工作区：左右双栏布局 -->
+  <main class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden max-w-[1720px] w-full mx-auto p-4 gap-4">
+
+    <!-- 左栏：输入与配置调参 (已升级为双 Tab 切换：🔥 今日热点榜 vs ✍️ 文章转写) -->
+    <section class="w-full lg:w-[480px] shrink-0 min-h-0 flex flex-col overflow-hidden pr-1">
+
+      <!-- 左栏主选项卡：🔥今日热点库 vs ✍️文章转写 -->
+      <div class="h-11 shrink-0 mb-3 bg-[var(--card)] border border-[var(--border)] p-1 rounded-xl flex items-center gap-1.5 shadow-2xs">
+        <button id="leftTabHotspot" onclick="switchLeftTab('hotspot')" class="flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer bg-[var(--content)] text-red-600 shadow-xs border border-[var(--border)]">
+          <span class="flex h-2 w-2 relative">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+            <span class="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+          </span>
+          <span>🔥 今日热点榜</span>
+          <span id="leftTabHotspotCount" class="text-[10px] bg-red-500/10 text-red-600 font-bold px-1.5 py-0.2 rounded-full">实时 80+</span>
+        </button>
+
+        <button id="leftTabRewrite" onclick="switchLeftTab('rewrite')" class="flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+          <svg class="w-3.5 h-3.5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+          <span>✍️ 文章转写与排版</span>
+          <span id="leftTabRewriteBadge" class="hidden text-[10px] bg-emerald-500/10 text-emerald-600 font-bold px-1.5 py-0.2 rounded-full">就绪</span>
+        </button>
+      </div>
+
+      <!-- 视图 1：🔥 今日头条爆款雷达独立工作台 (默认激活，享受完整纵向滚动空间) -->
+      <div id="leftViewHotspot" class="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
+        <div class="bg-[var(--card)] border border-red-500/30 rounded-xl p-3.5 shadow-xs flex-1 min-h-0 flex flex-col space-y-3 relative overflow-hidden bg-gradient-to-br from-red-500/5 via-[var(--card)] to-[var(--card)]">
+          <!-- 标题与状态 -->
+          <div class="flex items-center justify-between pb-2 border-b border-[var(--border)] shrink-0">
+            <div class="flex items-center gap-2">
+              <h2 class="text-xs font-bold text-[var(--foreground)] flex items-center gap-1.5">
+                🔥 今日热点雷达
+              </h2>
+              <span id="hotspotCountBadge" class="text-[10px] bg-red-500/10 text-red-600 font-bold px-1.5 py-0.2 rounded-full">实时 400+ 条</span>
+            </div>
+            <div class="flex items-center gap-1.5 text-[11px]">
+              <!-- 仅长图文文章过滤开关 -->
+              <label class="flex items-center gap-1 px-2 py-0.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold cursor-pointer select-none transition-all hover:bg-emerald-500/20" title="已开启严格文章模式：自动过滤所有视频与视频事件，只展示可直接转写的纯长图文文章">
+                <input type="checkbox" id="onlyArticlesToggle" checked onchange="toggleOnlyArticles(this.checked)" class="rounded text-emerald-600 focus:ring-0 w-3 h-3 cursor-pointer">
+                <span>📄 仅长图文文章</span>
+              </label>
+
+              <!-- 视图切换：列表流 vs TopHub 经典看板 -->
+              <div class="flex items-center bg-[var(--content)] border border-[var(--border)] rounded-lg p-0.5 text-[10px]">
+                <button id="viewBtnStream" onclick="switchHotspotView('stream')" class="px-2 py-0.5 rounded font-bold bg-[var(--card)] text-red-600 shadow-2xs transition-all cursor-pointer">📋 列表</button>
+                <button id="viewBtnBoard" onclick="switchHotspotView('board')" class="px-2 py-0.5 rounded font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-all cursor-pointer">🗂️ 看板</button>
+              </div>
+
+              <button onclick="fetchHotspots(true)" id="refreshHotspotBtn" title="刷新最新热榜" class="p-1 hover:bg-[var(--content)] rounded text-[var(--muted-foreground)] hover:text-red-500 transition-colors cursor-pointer">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+              </button>
+              <button onclick="openHotspotPushModal()" title="设置每日定时推送" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--content)] hover:border-red-400 text-[10px] font-medium flex items-center gap-1 cursor-pointer">
+                <span class="text-amber-500">⚙️</span>
+                <span id="hotspotScheduleTag">08:30 定时推送</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex-1 min-h-0 flex flex-col space-y-2 overflow-hidden">
+            <!-- 平台多源平铺选择 (flex-wrap 自适应折行平铺，彻底告别横向滚动与粗滚动条) -->
+            <div id="hotspotPlatformContainer" class="flex flex-wrap items-center gap-1.5 py-1 text-[10px] shrink-0 border-b border-[var(--border)]/60">
+              <!-- 动态平台选项卡 -->
+            </div>
+
+            <!-- 分类筛选与搜索栏 (平铺无横向滚动) -->
+            <div id="hotspotFilterArea" class="flex flex-col space-y-1.5 shrink-0">
+              <div id="hotspotCategoryContainer" class="flex flex-wrap items-center gap-1.5 text-[10px]">
+                <button onclick="filterHotspots('all', this)" class="hotspot-tab px-2.5 py-0.8 rounded-full bg-red-600 text-white font-medium cursor-pointer">全部热榜</button>
+                <button onclick="filterHotspots('official', this)" class="hotspot-tab px-2.5 py-0.8 rounded-full bg-[var(--content)] border border-[var(--border)] text-[var(--muted-foreground)] hover:text-blue-600 font-medium cursor-pointer">🏛️ 权威时政</button>
+                <button onclick="filterHotspots('viral', this)" class="hotspot-tab px-2.5 py-0.8 rounded-full bg-[var(--content)] border border-[var(--border)] text-[var(--muted-foreground)] hover:text-red-500 font-medium cursor-pointer">💬 爆款热议</button>
+                <button onclick="filterHotspots('tech_finance', this)" class="hotspot-tab px-2.5 py-0.8 rounded-full bg-[var(--content)] border border-[var(--border)] text-[var(--muted-foreground)] hover:text-purple-600 font-medium cursor-pointer">🚀 科技财经</button>
+                <button onclick="filterHotspots('entertainment_life', this)" class="hotspot-tab px-2.5 py-0.8 rounded-full bg-[var(--content)] border border-[var(--border)] text-[var(--muted-foreground)] hover:text-emerald-600 font-medium cursor-pointer">🎭 娱乐生活</button>
+              </div>
+
+              <!-- 搜索热点关键字 (带一键清空按钮与防浏览器缓存自动填充) -->
+              <div class="relative flex items-center">
+                <input id="hotspotSearchInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="" oninput="handleHotspotSearch(this.value)" type="text" placeholder="快速筛选热点：如 医保、航班、APEC、董明珠..." class="w-full text-[11px] pl-2.5 pr-7 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] focus:outline-none focus:border-red-500 transition-colors" />
+                <button id="clearSearchBtn" onclick="clearHotspotSearch()" class="hidden absolute right-2 text-xs text-[var(--muted-foreground)] hover:text-red-500 cursor-pointer p-0.5 leading-none" title="清空搜索词">✕</button>
+              </div>
+            </div>
+
+            <!-- 热点内容容器：支持列表流视图 & TopHub 看板视图 -->
+            <div id="hotspotListContainer" class="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-2 pr-1">
+              <div class="py-8 text-center text-xs text-[var(--muted-foreground)]">
+                <span class="inline-block animate-spin mr-1">⚡</span> 正在加载今日头条爆款热榜...
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 视图 2：✍️ 文章转写与配置独立工作台 (导入热点后自动切入) -->
+      <div id="leftViewRewrite" class="hidden flex-1 flex flex-col gap-4 overflow-y-auto pr-1">
+
+        <!-- 顶部快捷切换回热点榜 -->
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-gradient-to-r from-red-500/5 via-[var(--card)] to-[var(--card)] border border-[var(--border)] text-xs shrink-0">
+          <span class="text-[var(--muted-foreground)] text-[11px] flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
+            当前在转写配置模式，可随时返回热点榜选文
+          </span>
+          <button onclick="switchLeftTab('hotspot')" class="text-red-600 hover:text-red-700 font-bold text-[11px] flex items-center gap-1 cursor-pointer transition-colors">
+            <span>🔥 挑选其他热点</span>
+            <span>&rarr;</span>
+          </button>
+        </div>
+
+      <!-- 卡片 1：文章采集与多源解析 -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 shadow-xs">
+        <div class="flex items-center justify-between pb-3 border-b border-[var(--border)] mb-3">
+          <h2 class="text-xs font-bold flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path></svg>
+            1. 文章多源采集解析
+          </h2>
+          <div class="flex gap-1 text-[11px]">
+            <button id="tabUrlBtn" onclick="switchInputMode('url')" class="px-2 py-0.5 rounded font-medium bg-[var(--content)] text-[var(--foreground)] border border-[var(--border)]">链接解析</button>
+            <button id="tabTextBtn" onclick="switchInputMode('text')" class="px-2 py-0.5 rounded font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)]">手动粘贴</button>
+          </div>
+        </div>
+
+        <!-- URL 解析形态 -->
+        <div id="urlInputGroup" class="space-y-2.5">
+          <div class="relative">
+            <input id="articleUrl" type="text" placeholder="粘贴微信公众号/知乎/网易/百家号等文章链接..." 
+              value=""
+              class="w-full text-xs pl-3 pr-20 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--content)] focus:outline-none focus:border-red-500 transition-colors" />
+            <button onclick="handleParse()" id="parseBtn" class="absolute right-1.5 top-1.5 bottom-1.5 px-2.5 bg-red-600 hover:bg-red-700 text-white rounded text-xs font-medium flex items-center gap-1 transition-colors">
+              <span id="parseBtnText">一键抓取</span>
+            </button>
+          </div>
+          <div class="flex items-center justify-between text-[11px] text-[var(--muted-foreground)] px-0.5">
+            <span class="flex items-center gap-1">
+              <svg class="w-3.5 h-3.5 text-emerald-500" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
+              已支持防盗链图片自动转存本地
+            </span>
+            <span class="text-[10px] text-[var(--muted-foreground)]">支持各大平台图文一键解析</span>
+          </div>
+        </div>
+
+        <!-- 纯文本粘贴形态 (默认隐藏) -->
+        <div id="textInputGroup" class="hidden space-y-2">
+          <input id="manualTitle" type="text" placeholder="输入文章原始标题..." class="w-full text-xs px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--content)] focus:outline-none focus:border-red-500" />
+          <textarea id="manualContent" rows="4" placeholder="粘贴原文正文内容..." class="w-full text-xs p-3 rounded-lg border border-[var(--border)] bg-[var(--content)] focus:outline-none focus:border-red-500"></textarea>
+          <button onclick="handleManualParse()" class="w-full py-1.5 bg-[var(--content)] border border-[var(--border)] rounded text-xs hover:border-red-400">导入文本</button>
+        </div>
+
+        <!-- 原文信息解析卡片 (已解析出结果展示) -->
+        <div id="parsedInfoBox" class="mt-3 p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)] text-xs space-y-2 hidden">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-emerald-500 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">已成功解析</span>
+            <span id="parsedMeta" class="text-[11px] text-[var(--muted-foreground)]">字数: 0字</span>
+          </div>
+
+          <!-- 智能识别官方信源标牌 -->
+          <div id="sourceDetectionBadge" class="p-2 rounded-lg bg-blue-500/10 border border-blue-500/20 text-xs text-blue-600 flex items-start gap-1.5">
+            <span class="shrink-0" id="badgeIcon">🏛️</span>
+            <div>
+              <strong id="badgeTitle">自动识别：官方权威稿件（新华社）</strong>
+              <p id="badgeDesc" class="text-[11px] text-[var(--muted-foreground)] mt-0.5">已自动开启引语锁定、稳妥标题、开放式互动与文末信源尾注。</p>
+            </div>
+          </div>
+
+          <p id="parsedTitle" class="font-bold line-clamp-1 text-[var(--foreground)]"></p>
+          <p id="parsedSnippet" class="text-[11px] text-[var(--muted-foreground)] line-clamp-2 leading-relaxed"></p>
+        </div>
+      </div>
+
+      <!-- 卡片 1.5：场景分类与头条合规安全锁 (核心升级) -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 shadow-xs space-y-3">
+        <div class="flex items-center justify-between pb-2 border-b border-[var(--border)]">
+          <h2 class="text-xs font-bold flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+            2. 场景模式与头条合规风控锁
+          </h2>
+          <span class="text-[10px] text-blue-500 font-semibold bg-blue-500/10 px-1.5 py-0.5 rounded">自动识别切换</span>
+        </div>
+
+        <!-- 场景二选一 -->
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <label id="sceneCard-official" onclick="switchScene('political_authoritative')" class="cursor-pointer border-2 border-blue-500 bg-blue-500/10 rounded-lg p-2.5 flex flex-col gap-1 transition-all">
+            <input type="radio" name="articleScene" value="political_authoritative" checked class="hidden">
+            <span class="font-bold text-blue-600 flex items-center gap-1">🏛️ 时政权威文稿</span>
+            <span class="text-[10px] text-[var(--muted-foreground)]">新华社/人民日报/政务通报</span>
+            <span class="text-[9px] text-blue-600/80 mt-0.5">🔒 引语强锁定 · 禁二元对立</span>
+          </label>
+
+          <label id="sceneCard-general" onclick="switchScene('general_info')" class="cursor-pointer border border-[var(--border)] bg-[var(--content)] hover:border-blue-400 rounded-lg p-2.5 flex flex-col gap-1 transition-all">
+            <input type="radio" name="articleScene" value="general_info" class="hidden">
+            <span class="font-bold text-[var(--foreground)] flex items-center gap-1">🚀 大众商业/科普</span>
+            <span class="text-[10px] text-[var(--muted-foreground)]">科技/财经/生活自媒体</span>
+            <span class="text-[9px] text-[var(--muted-foreground)] mt-0.5">⚡ 强信息流 · 开放探讨</span>
+          </label>
+        </div>
+
+        <!-- 标题风格三档选择 -->
+        <div>
+          <label class="text-[11px] text-[var(--muted-foreground)] mb-1 block">标题生成模式</label>
+          <div class="grid grid-cols-3 gap-1.5 text-xs">
+            <label class="cursor-pointer border border-[var(--border)] rounded-md p-1.5 text-center bg-[var(--content)] hover:border-blue-400 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-500/10 has-[:checked]:text-blue-600">
+              <input type="radio" name="titleMode" value="steady" checked class="hidden">
+              <span class="font-semibold block text-[11px]">稳妥权威</span>
+              <span class="text-[9px] text-[var(--muted-foreground)]">陈述式·不带问号</span>
+            </label>
+            <label class="cursor-pointer border border-[var(--border)] rounded-md p-1.5 text-center bg-[var(--content)] hover:border-blue-400 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-500/10 has-[:checked]:text-blue-600">
+              <input type="radio" name="titleMode" value="moderate" class="hidden">
+              <span class="font-semibold block text-[11px]">适度信息流</span>
+              <span class="text-[9px] text-[var(--muted-foreground)]">温和设问·理性</span>
+            </label>
+            <label class="cursor-pointer border border-[var(--border)] rounded-md p-1.5 text-center bg-[var(--content)] hover:border-blue-400 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-500/10 has-[:checked]:text-blue-600">
+              <input type="radio" name="titleMode" value="traffic" class="hidden">
+              <span class="font-semibold block text-[11px]">流量悬念</span>
+              <span class="text-[9px] text-amber-500">时政模式禁用</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- 信源尾注与安全配置 -->
+        <div class="space-y-2 pt-1 border-t border-[var(--border)] text-xs">
+          <div class="flex items-center justify-between">
+            <label class="flex items-center gap-1.5 cursor-pointer text-[11px]">
+              <input type="checkbox" id="includeSourceNote" class="rounded text-blue-600">
+              <span>自动添加官方信源尾注声明（头条合规免责）</span>
+            </label>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] text-[var(--muted-foreground)] shrink-0">信源名称:</span>
+            <input type="text" id="sourceNameInput" value="" placeholder="仅识别到官号来源时自动填入" class="w-full text-xs px-2 py-1 rounded border border-[var(--border)] bg-[var(--content)] focus:outline-none focus:border-blue-500 font-medium" />
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 shadow-xs space-y-2">
+        <h2 class="text-xs font-bold">发布内容类型</h2>
+        <div class="grid grid-cols-2 gap-2" role="group" aria-label="发布内容类型">
+          <button type="button" id="contentTypeArticle" onclick="selectContentType('article')" aria-pressed="true" class="py-2 rounded-lg border-2 border-red-500 bg-red-500/10 text-red-600 text-xs font-bold">文章</button>
+          <button type="button" id="contentTypeMicro" onclick="selectContentType('micro_headline')" aria-pressed="false" class="py-2 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--muted-foreground)] text-xs font-bold">微头条</button>
+        </div>
+      </div>
+
+      <!-- 卡片 2：转写策略与质量档位 -->
+      <div id="qualityTierCard" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 shadow-xs space-y-3">
+        <h2 class="text-xs font-bold flex items-center gap-1.5 pb-2 border-b border-[var(--border)]">
+          <svg class="w-4 h-4 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
+          2. 转写质量与风格策略
+        </h2>
+
+        <div class="grid grid-cols-3 gap-2" id="qualityTierGroup">
+          <!-- 极速轻修 -->
+          <label id="tierCard-speed" onclick="selectQualityTier('speed')" class="cursor-pointer border border-[var(--border)] bg-[var(--content)] rounded-lg p-2.5 text-center flex flex-col items-center justify-center gap-1 hover:border-red-400 transition-all">
+            <input type="radio" name="qualityTier" value="speed" class="hidden">
+            <span class="text-xs font-bold tier-title text-[var(--foreground)]">极速轻修</span>
+            <span class="text-[10px] text-[var(--muted-foreground)]">保原意 · 快速降重</span>
+          </label>
+
+          <!-- 深度重塑 -->
+          <label id="tierCard-deep" onclick="selectQualityTier('deep')" class="cursor-pointer border border-[var(--border)] bg-[var(--content)] rounded-lg p-2.5 text-center flex flex-col items-center justify-center gap-1 hover:border-red-400 transition-all">
+            <input type="radio" name="qualityTier" value="deep" class="hidden">
+            <span class="text-xs font-bold tier-title text-[var(--foreground)]">深度重塑</span>
+            <span class="text-[10px] text-[var(--muted-foreground)]">重构大纲 · 头条口语</span>
+          </label>
+
+          <!-- 爆款大师 (推荐) -->
+          <label id="tierCard-master" onclick="selectQualityTier('master')" class="relative cursor-pointer border-2 border-red-500 bg-red-500/10 rounded-lg p-2.5 text-center flex flex-col items-center justify-center gap-1 transition-all shadow-xs">
+            <div class="absolute -top-2 right-1 bg-red-600 text-white text-[9px] font-bold px-1 rounded">推荐</div>
+            <input type="radio" name="qualityTier" value="master" checked class="hidden">
+            <span class="text-xs font-bold tier-title text-red-600">爆款大师</span>
+            <span class="text-[10px] text-red-500/80">强冲突反转 · 冲90分</span>
+          </label>
+        </div>
+
+        <div id="tierDescBox" class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)] text-[11px] text-[var(--muted-foreground)] space-y-1">
+          <p id="tierDescText">🎯 <strong>大师策略包含</strong>：自动提炼头条三段式悬念开头、段落控制在3句内、剔除“总而言之”等AI特征词、强化读者评论互动。</p>
+        </div>
+      </div>
+
+      <!-- 卡片 3：AI 智能生图与自动插图 (针对纯文字) -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 shadow-xs space-y-3">
+        <div class="flex items-center justify-between pb-2 border-b border-[var(--border)]">
+          <h2 class="text-xs font-bold flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+            3. AI 智能生图与自动插图
+          </h2>
+          <!-- 开关 -->
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="aiImageToggle" checked onchange="toggleAiImageOptions()" class="sr-only peer">
+            <div class="w-9 h-5 bg-[var(--content)] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-purple-600"></div>
+          </label>
+        </div>
+
+        <div id="aiImageOptions" class="space-y-3">
+          <!-- 配图来源偏好选择 (优先全网找图/仅全网找图/纯AI生图) -->
+          <div>
+            <label class="text-[11px] text-[var(--muted-foreground)] mb-1 flex items-center justify-between">
+              <span class="font-semibold text-[var(--foreground)]">配图来源偏好</span>
+              <span class="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">首推全网找图 · 省Token更真实</span>
+            </label>
+            <select id="imageSourcePref" onchange="const c = document.getElementById('cfgImageSourcePref'); if(c) c.value = this.value; saveConfiguration(true);" class="w-full text-xs p-2 rounded-lg border border-[var(--border)] bg-[var(--content)] font-medium text-[var(--foreground)] focus:border-purple-500 focus:outline-none">
+              <option value="web_first" selected>🌟 优先全网/原文找图 (真实新闻实拍，不足AI补齐) [推荐]</option>
+              <option value="web_only">🌐 仅全网/原文真实配图 (0消耗生图Token，杜绝AI假图)</option>
+              <option value="ai_only">🎨 纯 AI 深度原创生图 (中转站模型生成)</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div>
+              <label class="text-[11px] text-[var(--muted-foreground)] mb-1 block">配图模式</label>
+              <select id="imageMode" class="w-full text-xs p-2 rounded-lg border border-[var(--border)] bg-[var(--content)]">
+                <option value="3">3图模式 (头条标准推荐模式)</option>
+                <option value="1">单图模式 (仅生成精美封面)</option>
+                <option value="inline">随文穿插 (根据剧情高潮配图)</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[11px] text-[var(--muted-foreground)] mb-1 block">画风设定 (AI补齐时生效)</label>
+              <select id="imageStyle" class="w-full text-xs p-2 rounded-lg border border-[var(--border)] bg-[var(--content)]">
+                <option value="photo">纪实新闻摄影 (真实感强)</option>
+                <option value="real">现代写实科技感</option>
+                <option value="illustration">高品质手绘插画</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 text-[11px] text-purple-600 dark:text-purple-400 bg-purple-500/10 p-2 rounded-lg border border-purple-500/20">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"></path></svg>
+            <span>优先自动检索匹配新闻实拍与原文图；不足目标数量时，AI 自动针对性补齐。</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 核心大行动按钮 -->
+      <button onclick="handleStartTransform()" id="transformBtn" class="w-full py-3.5 bg-gradient-to-r from-red-600 via-rose-600 to-red-600 hover:opacity-95 text-white font-bold text-sm rounded-xl shadow-md flex items-center justify-center gap-2 transition-all transform active:scale-[0.99] cursor-pointer">
+        <svg class="w-4 h-4 animate-spin hidden" id="transformSpinner" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+        <span id="transformBtnText">🚀 开始智能转写与 AI 双重视角质检</span>
+      </button>
+
+      <!-- 快捷提示 -->
+      <div class="text-[11px] text-[var(--muted-foreground)] text-center pb-2">
+        质检门禁机制生效中：读者体验分需突破 <strong class="text-red-500">90分</strong> 且无违规方可放行
+      </div>
+    </div>
+    <!-- /视图 2 leftViewRewrite -->
+
+    </section>
+
+    <!-- 右栏：双模工作台 (成文预览 + 质检中心) -->
+    <section class="flex-1 flex flex-col bg-[var(--card)] border border-[var(--border)] rounded-xl shadow-xs overflow-hidden">
+      
+      <!-- 选项卡与顶栏工具 -->
+      <div class="h-13 border-b border-[var(--border)] px-4 flex items-center justify-between bg-[var(--content)] shrink-0">
+        <!-- 标签切换 -->
+        <div class="flex items-center gap-2">
+          <button id="tabPreview" onclick="switchRightTab('preview')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--card)] text-red-600 shadow-xs border border-[var(--border)] flex items-center gap-1.5 cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+            排版与成文预览
+          </button>
+          <button id="tabAudit" onclick="switchRightTab('audit')" class="px-3 py-1.5 rounded-lg text-xs font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] flex items-center gap-1.5 transition-colors relative cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+            双维度质检看板
+            <span id="auditBadge" class="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-500 text-white">等待质检</span>
+          </button>
+          <button id="tabLogs" onclick="switchRightTab('logs')" class="px-3 py-1.5 rounded-lg text-xs font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] flex items-center gap-1.5 transition-colors relative cursor-pointer">
+            <svg class="w-3.5 h-3.5 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+            全流程执行日志
+            <span id="logBadge" class="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-neutral-200 dark:bg-neutral-800 text-[var(--muted-foreground)]">0步日志</span>
+          </button>
+        </div>
+
+        <!-- 导出与同步按钮 -->
+        <div class="flex items-center gap-2">
+          <button id="copyContentButton" onclick="copyRichText()" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+            <span id="copyContentButtonText">一键复制</span>
+          </button>
+          <button onclick="exportMarkdown()" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--card)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors">
+            导出 MD
+          </button>
+        </div>
+      </div>
+
+      <!-- 爆款标题推荐器栏 (始终置顶展示在内容区上方) -->
+      <div class="px-6 py-2.5 bg-gradient-to-r from-red-500/5 via-transparent to-transparent border-b border-[var(--border)] flex flex-col gap-1.5 shrink-0">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold text-red-600 flex items-center gap-1">
+            <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"></path></svg>
+            头条爆款三段式备选标题（点击切换主标题）
+          </span>
+          <span class="text-[10px] text-[var(--muted-foreground)]">算法推荐CTR提升35%</span>
+        </div>
+        <div class="flex gap-2 overflow-x-auto pb-1 text-xs" id="titleList">
+          <span class="text-xs text-[var(--muted-foreground)] py-1">暂无标题，点击左侧开始转写自动生成</span>
+        </div>
+      </div>
+
+      <!-- 内容展示区域 (支持纵向滚动) -->
+      <div class="flex-1 overflow-y-auto p-6 space-y-6" id="rightContentPanel">
+
+        <!-- 视图 1：排版与成文预览 -->
+        <div id="viewPreview" class="max-w-3xl mx-auto space-y-5">
+
+          <!-- 头条发文配套包装卡片 (发文专用) -->
+          <div id="packagingCard" class="p-3.5 rounded-xl border border-blue-500/20 bg-blue-500/5 space-y-2.5 hidden">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-blue-600 flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                今日头条发文配套工具箱（发文时直接复制粘贴后台）
+              </span>
+              <span class="text-[10px] text-blue-500 font-semibold bg-blue-500/10 px-1.5 py-0.5 rounded">头条直通排版</span>
+            </div>
+
+            <!-- 50字纯净摘要 -->
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-[11px]">
+                <span class="text-[var(--muted-foreground)]">头条简介/摘要输入框内容：</span>
+                <button onclick="copySummaryText()" class="text-blue-600 hover:underline font-bold">一键复制摘要</button>
+              </div>
+              <p id="toutiaoSummary" class="text-xs p-2 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] leading-relaxed"></p>
+            </div>
+
+            <!-- 规范中性标签 -->
+            <div class="flex items-center justify-between pt-1 text-xs">
+              <span class="text-[11px] text-[var(--muted-foreground)] shrink-0">中性推荐标签：</span>
+              <div id="toutiaoTags" class="flex flex-wrap gap-1.5 justify-end"></div>
+            </div>
+          </div>
+
+          <!-- 当前选中的大标题 -->
+          <h1 id="currentArticleTitle" class="text-xl md:text-2xl font-black tracking-tight leading-snug text-[var(--foreground)] border-b border-[var(--border)] pb-3">
+            等待转写生成...
+          </h1>
+
+          <div class="flex items-center gap-3 text-xs text-[var(--muted-foreground)] pb-2">
+            <span>今日头条 · 深度特稿</span>
+            <span>·</span>
+            <span id="readTime">预计阅读 0 分钟</span>
+            <span>·</span>
+            <span id="imgStatus" class="text-emerald-500 font-medium">就绪</span>
+          </div>
+
+          <!-- 正文预览区 -->
+          <div class="prose max-w-none text-sm leading-relaxed space-y-4 text-[var(--foreground)]" id="articleBody">
+            <p class="text-[var(--muted-foreground)] text-center py-12">
+              请在左侧输入文章链接或粘贴正文，然后点击“开始智能转写”。
+            </p>
+          </div>
+        </div>
+
+        <!-- 视图 2：双维度 AI 质检看板 (质检中心) -->
+        <div id="viewAudit" class="hidden max-w-3xl mx-auto space-y-6">
+
+          <!-- 权威与时政四大合规安全指标 (专项雷达) -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div id="badgeQuote" class="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-center">
+              <span class="text-[10px] block text-[var(--muted-foreground)]">事实引语保真</span>
+              <span class="text-xs font-bold text-emerald-600">✅ 100% 原样保留</span>
+            </div>
+            <div id="badgeNoBinary" class="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-center">
+              <span class="text-[10px] block text-[var(--muted-foreground)]">社会导向排查</span>
+              <span class="text-xs font-bold text-emerald-600">✅ 无对立与站队</span>
+            </div>
+            <div id="badgePoliticalSafe" class="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-center">
+              <span class="text-[10px] block text-[var(--muted-foreground)]">时政标题党风控</span>
+              <span class="text-xs font-bold text-emerald-600">✅ 0 违规煽动词</span>
+            </div>
+            <div id="badgeSourceNote" class="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-center">
+              <span class="text-[10px] block text-[var(--muted-foreground)]">权威信源留痕</span>
+              <span class="text-xs font-bold text-emerald-600">✅ 已附带尾注</span>
+            </div>
+          </div>
+
+          <!-- 顶部总分仪表盘卡片 -->
+          <div id="scoreBanner" class="p-5 rounded-2xl border border-amber-500/30 bg-gradient-to-br from-amber-500/10 via-[var(--card)] to-[var(--card)] score-glow space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <span id="scoreStatusText" class="text-xs font-bold text-amber-500 tracking-wider uppercase flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
+                  读者视角综合打分 · 当前未达门禁
+                </span>
+                <div class="text-3xl font-black tracking-tight text-[var(--foreground)] mt-1 flex items-baseline gap-2">
+                  <span id="scoreDisplay" class="text-4xl text-amber-500 font-mono font-bold">--</span>
+                  <span class="text-sm font-normal text-[var(--muted-foreground)]">/ 100 分 (门禁线: 90分)</span>
+                </div>
+              </div>
+
+              <!-- 一键解决主行动区 -->
+              <div class="flex flex-col sm:flex-row gap-2">
+                <button onclick="handleAutoFix('violations')" id="fixViolationBtn" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                  一键改写违规词
+                </button>
+                <button onclick="handleAutoFix('boost')" id="boostScoreBtn" class="px-4 py-2 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-md transition-all cursor-pointer">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                  ⚡ 一键优化提分至 90+ 分
+                </button>
+              </div>
+            </div>
+
+            <!-- 评分细分四维图 -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2" id="dimensionScoresContainer">
+              <div class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)]">
+                <div class="text-[11px] text-[var(--muted-foreground)]">黄金前三句吸睛度</div>
+                <div class="text-sm font-bold text-[var(--foreground)] mt-0.5" id="dim1">-- / 30分</div>
+                <div class="w-full bg-[var(--border)] h-1.5 rounded-full mt-1.5 overflow-hidden">
+                  <div id="dim1Bar" class="bg-amber-500 h-full rounded-full" style="width: 0%"></div>
+                </div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)]">
+                <div class="text-[11px] text-[var(--muted-foreground)]">通俗口语与短段节奏</div>
+                <div class="text-sm font-bold text-[var(--foreground)] mt-0.5" id="dim2">-- / 25分</div>
+                <div class="w-full bg-[var(--border)] h-1.5 rounded-full mt-1.5 overflow-hidden">
+                  <div id="dim2Bar" class="bg-emerald-500 h-full rounded-full" style="width: 0%"></div>
+                </div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)]">
+                <div class="text-[11px] text-[var(--muted-foreground)]">情绪价值与矛盾冲突</div>
+                <div class="text-sm font-bold text-[var(--foreground)] mt-0.5" id="dim3">-- / 25分</div>
+                <div class="w-full bg-[var(--border)] h-1.5 rounded-full mt-1.5 overflow-hidden">
+                  <div id="dim3Bar" class="bg-emerald-500 h-full rounded-full" style="width: 0%"></div>
+                </div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)]">
+                <div class="text-[11px] text-[var(--muted-foreground)]">结尾评论互动激发</div>
+                <div class="text-sm font-bold text-[var(--foreground)] mt-0.5" id="dim4">-- / 20分</div>
+                <div class="w-full bg-[var(--border)] h-1.5 rounded-full mt-1.5 overflow-hidden">
+                  <div id="dim4Bar" class="bg-amber-500 h-full rounded-full" style="width: 0%"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 模块 A：读者视角扣分诊断报告 -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+            <h3 class="text-xs font-bold flex items-center justify-between">
+              <span class="flex items-center gap-1.5">
+                <svg class="w-4 h-4 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                读者视角深度诊断与扣分点
+              </span>
+              <span class="text-[11px] text-[var(--muted-foreground)] font-normal">基于今日头条 10万+ 爆款样本训练比对</span>
+            </h3>
+
+            <div class="space-y-2 text-xs" id="diagnosisList">
+              <div class="p-3 text-[var(--muted-foreground)]">暂无质检记录</div>
+            </div>
+          </div>
+
+          <!-- 模块 B：平台合规与违禁词检查 -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold flex items-center gap-1.5">
+                <svg class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+                平台合规与广告法筛查
+              </h3>
+              <span id="violationCount" class="text-xs font-bold text-amber-500">检测中</span>
+            </div>
+
+            <div class="space-y-2 text-xs" id="violationList">
+              <div class="p-3 text-[var(--muted-foreground)]">暂无违规项</div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- 视图 3：全流程可溯源执行步骤日志 -->
+        <div id="viewLogs" class="hidden max-w-3xl mx-auto space-y-4">
+          <div class="flex items-center justify-between p-3.5 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+            <div>
+              <h3 class="text-xs font-bold text-[var(--foreground)] flex items-center gap-1.5">
+                <svg class="w-4 h-4 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                全流程可溯源执行步骤日志
+              </h3>
+              <p class="text-[11px] text-[var(--muted-foreground)]">实时记录转写、信源风控、双维度质检、90分门禁与配图全链路状态与诊断信息</p>
+            </div>
+            <button onclick="copyExecutionLogs()" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--content)] text-[11px] font-medium flex items-center gap-1 cursor-pointer transition-colors">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+              复制日志
+            </button>
+          </div>
+
+          <!-- 日志动态列表 -->
+          <div id="executionLogContainer" class="space-y-2.5">
+            <div class="p-8 text-center text-xs text-[var(--muted-foreground)] border border-dashed border-[var(--border)] rounded-xl">
+              暂无执行日志。点击左侧“🚀 开始智能转写与 AI 双重视角质检”即可实时查看每一步流转记录。
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- 底部发布提示条 -->
+      <div class="h-11 border-t border-[var(--border)] px-6 bg-[var(--card)] flex items-center justify-between text-xs text-[var(--muted-foreground)] shrink-0">
+        <div class="flex items-center gap-4">
+          <span id="statusMessage" class="flex items-center gap-1.5 text-emerald-500">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            就绪
+          </span>
+          <span id="bottomWordCount">当前字数：0字</span>
+        </div>
+        <div class="text-[11px]">
+          建议在头条发文时同步选择“包含双标题”与“AI辅助生成声明”
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- 中转站与 API Key 设置模态框 -->
+  <div id="settingsModal" style="display: none;" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl w-full max-w-md shadow-2xl p-6 space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-[var(--border)]">
+        <h3 class="text-sm font-bold flex items-center gap-2">
+          <svg class="w-4 h-4 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
+          API 与中转站配置中心
+        </h3>
+        <button onclick="closeSettingsModal()" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)] text-lg cursor-pointer">&times;</button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold mb-1">文本推理接口地址 (Base URL)</label>
+          <input type="text" id="cfgBaseUrl" placeholder="https://api.openai.com/v1" class="w-full p-2.5 rounded-lg border border-[var(--border)] bg-[var(--content)] focus:outline-none focus:border-red-500 font-mono text-[11px]" />
+          <p class="text-[10px] text-[var(--muted-foreground)] mt-0.5">支持 OneAPI、NewAPI、DeepSeek 或任意 OpenAI 兼容中转站</p>
+        </div>
+
+        <div>
+          <label class="block font-semibold mb-1">文本 API 密钥 (API Key)</label>
+          <input type="password" id="cfgApiKey" placeholder="sk-..." class="w-full p-2.5 rounded-lg border border-[var(--border)] bg-[var(--content)] focus:outline-none focus:border-red-500 font-mono text-[11px]" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-semibold mb-1">文本推理模型</label>
+            <input type="text" id="cfgTextModel" placeholder="deepseek-chat" class="w-full p-2.5 rounded-lg border border-[var(--border)] bg-[var(--content)] focus:outline-none focus:border-red-500 font-mono text-[11px]" />
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">生图模型名称</label>
+            <input type="text" id="cfgImageModel" placeholder="dall-e-3" class="w-full p-2.5 rounded-lg border border-[var(--border)] bg-[var(--content)] focus:outline-none focus:border-red-500 font-mono text-[11px]" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-semibold mb-1">默认配图来源偏好</label>
+          <select id="cfgImageSourcePref" onchange="const u = document.getElementById('imageSourcePref'); if(u) u.value = this.value;" class="w-full p-2.5 rounded-lg border border-[var(--border)] bg-[var(--content)] focus:outline-none focus:border-red-500 text-[11px] font-medium">
+            <option value="web_first">🌟 优先全网/原文找图 (不足AI补齐) [推荐]</option>
+            <option value="web_only">🌐 仅全网/原文真实图片 (0消耗生图Token)</option>
+            <option value="ai_only">🎨 纯 AI 深度原创生图</option>
+          </select>
+        </div>
+
+        <!-- 独立生图配置开关 -->
+        <div class="pt-2 border-t border-[var(--border)]">
+          <label class="flex items-center justify-between cursor-pointer">
+            <span class="font-semibold text-xs flex items-center gap-1.5">
+              <span>生图使用独立 Key 与 Base URL</span>
+              <span class="text-[10px] text-[var(--muted-foreground)] font-normal">(可分开配置)</span>
+            </span>
+            <input type="checkbox" id="cfgSeparateImage" onchange="toggleSeparateImageConfig()" class="rounded text-red-600 focus:ring-red-500" />
+          </label>
+        </div>
+
+        <div id="separateImageInputs" class="space-y-2.5 pt-1 hidden">
+          <!-- CodeKey / 中转站生图快捷指引与预设 -->
+          <div class="p-2.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-[11px] text-blue-700 dark:text-blue-300 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-bold flex items-center gap-1">
+                <span>💡 CodeKey 中转站生图配置秘籍</span>
+              </span>
+              <button type="button" onclick="applyCodeKeyPreset()" class="px-2 py-0.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold cursor-pointer transition-colors shadow-2xs flex items-center gap-1">
+                <span>⚡ 一键填入 CodeKey 规范配置</span>
+              </button>
+            </div>
+            <p class="text-[10px] text-[var(--muted-foreground)] leading-relaxed">
+              因 CodeKey 平台模型权限按分组隔离，生图必须在 <a href="https://codekey.ai/keys" target="_blank" class="text-blue-500 underline font-semibold">codekey.ai/keys</a> <b>添加新令牌</b>时，分组下拉框选中 <b>【gpt-image(支持1k2k4k 超分)】</b>，否则会报 <code>403 group error</code>。
+            </p>
+          </div>
+
+          <div>
+            <label class="block font-semibold mb-1 text-[11px]">生图专属 Base URL (留空则复用上方)</label>
+            <input type="text" id="cfgImageBaseUrl" placeholder="https://api.codekey.ai/v1" class="w-full p-2 rounded-lg border border-[var(--border)] bg-[var(--content)] focus:outline-none focus:border-red-500 font-mono text-[11px]" />
+            <p class="text-[10px] text-amber-500 mt-1">⚠️ 提示：请填写标准 API 接口地址（如 https://api.codekey.ai/v1），切勿填入网页控制台前端网址</p>
+          </div>
+          <div>
+            <label class="block font-semibold mb-1 text-[11px]">生图专属 API Key</label>
+            <input type="password" id="cfgImageApiKey" placeholder="sk-..." class="w-full p-2 rounded-lg border border-[var(--border)] bg-[var(--content)] focus:outline-none focus:border-red-500 font-mono text-[11px]" />
+          </div>
+          <div class="pt-1 flex items-center justify-between gap-2">
+            <button type="button" onclick="testImageConnection()" id="testImageBtn" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-[11px] flex items-center gap-1 cursor-pointer transition-colors shadow-2xs">
+              <span>🧪 测试生图接口连接与权限</span>
+            </button>
+            <span id="imageTestStatus" class="text-[10px] text-[var(--muted-foreground)]">未测试</span>
+          </div>
+          <div id="imageTestDetailBox" class="hidden p-2 rounded-lg text-[10px] font-mono whitespace-pre-wrap break-all leading-normal"></div>
+        </div>
+      </div>
+
+      <div class="pt-2 flex items-center justify-end gap-2 border-t border-[var(--border)]">
+        <button onclick="closeSettingsModal()" class="px-3.5 py-1.5 rounded-lg border border-[var(--border)] text-xs hover:bg-[var(--content)] cursor-pointer">取消</button>
+        <button onclick="saveConfiguration()" class="px-4 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold text-xs shadow-sm cursor-pointer">保存配置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 定时推送与每日早报模态框 -->
+  <div id="hotspotPushModal" style="display: none;" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl w-full max-w-lg shadow-2xl p-6 space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-[var(--border)]">
+        <h3 class="text-sm font-bold flex items-center gap-2">
+          <span class="text-red-500 text-base">⏰</span>
+          今日头条热点定时推送与选题早报
+        </h3>
+        <button onclick="closeHotspotPushModal()" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)] text-lg cursor-pointer">&times;</button>
+      </div>
+
+      <div class="space-y-3.5 text-xs">
+        <div class="flex items-center justify-between p-3 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+          <div>
+            <div class="font-bold text-[var(--foreground)]">开启每日自动抓取与推送</div>
+            <div class="text-[10px] text-[var(--muted-foreground)] mt-0.5">每天准时汇聚高热度、高讨论文稿并生成专属选题早报</div>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="pushEnabledToggle" checked class="sr-only peer">
+            <div class="w-9 h-5 bg-neutral-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-neutral-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-red-600"></div>
+          </label>
+        </div>
+
+        <!-- 纯文章推送保障 -->
+        <div class="flex items-center gap-2 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-[11px] font-medium">
+          <span class="text-sm">📄</span>
+          <span><b>推送纯度保障：</b>已开启严格文章模式，已彻底过滤短视频、视频话题与视频聚合页，仅推送 100% 真实长图文文章。</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold mb-1">每日定时推送时间 (HH:MM)</label>
+            <input type="time" id="pushDailyTime" value="08:30" class="w-full p-2 rounded-lg border border-[var(--border)] bg-[var(--content)] focus:outline-none focus:border-red-500 font-mono text-xs" />
+            <p class="text-[10px] text-[var(--muted-foreground)] mt-0.5">建议设置在 08:00~09:00 晨间流量高峰前</p>
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">最低讨论门槛 (评论数)</label>
+            <input type="number" id="pushMinComments" value="10" min="0" class="w-full p-2 rounded-lg border border-[var(--border)] bg-[var(--content)] focus:outline-none focus:border-red-500 font-mono text-xs" />
+            <p class="text-[10px] text-[var(--muted-foreground)] mt-0.5">仅挑选评论热烈的高互动素材</p>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block font-semibold">企业微信 / 飞书 / 钉钉 Webhook (可选)</label>
+            <label class="flex items-center gap-1 cursor-pointer text-[10px] text-[var(--muted-foreground)]">
+              <input type="checkbox" id="pushWebhookToggle" class="rounded">
+              <span>启用 Webhook</span>
+            </label>
+          </div>
+          <input type="text" id="pushWebhookUrl" placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/..." class="w-full p-2 rounded-lg border border-[var(--border)] bg-[var(--content)] focus:outline-none focus:border-red-500 font-mono text-[11px]" />
+          <p class="text-[10px] text-[var(--muted-foreground)] mt-0.5">每天定时将热点早报自动投递到您的办公协作群</p>
+        </div>
+
+        <!-- 历史推送简报预览 -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="font-semibold text-[11px]">最新推送选题早报</span>
+            <button onclick="testHotspotPushNow()" id="pushNowBtn" class="px-2.5 py-1 rounded bg-red-600 hover:bg-red-700 text-white font-bold text-[10px] flex items-center gap-1 cursor-pointer shadow-xs">
+              <span>⚡ 立即测试推送一次</span>
+            </button>
+          </div>
+          <div id="latestPushBriefBox" class="p-2.5 rounded-lg border border-[var(--border)] bg-[var(--content)] font-mono text-[11px] leading-relaxed max-h-36 overflow-y-auto whitespace-pre-wrap text-[var(--foreground)]">
+暂无推送简报，点击上方“立即测试推送”生成今日第一份热点早报。
+          </div>
+        </div>
+      </div>
+
+      <div class="pt-3 border-t border-[var(--border)] flex justify-end gap-2">
+        <button onclick="closeHotspotPushModal()" class="px-4 py-1.5 rounded-lg border border-[var(--border)] text-xs hover:bg-[var(--content)] font-medium cursor-pointer">关闭</button>
+        <button onclick="saveHotspotPushConfig()" class="px-4 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-sm cursor-pointer">保存推送配置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 全局轻量 Toast 消息通知 -->
+  <div id="toast" class="fixed bottom-6 right-6 z-50 bg-neutral-900/90 text-white border border-white/10 px-4 py-2.5 rounded-xl shadow-2xl text-xs flex items-center gap-2 transform translate-y-16 opacity-0 transition-all duration-300 pointer-events-none">
+    <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
+    <span id="toastMsg">通知文本</span>
+  </div>
+
+  <script>
+    const API_BASE = window.location.origin;
+
+    let currentParsedData = { title: "", content: "" };
+    let currentRewrittenData = { titles: [], selectedTitle: "", content: "", wordCount: 0, contentType: "article" };
+    let currentContentType = "article";
+    let currentAuditData = null;
+
+    // 页面初次加载时读取配置
+    window.addEventListener("DOMContentLoaded", async () => {
+      await loadConfiguration();
+    });
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMsg').innerText = msg;
+      toast.classList.remove('translate-y-16', 'opacity-0');
+      setTimeout(() => {
+        toast.classList.add('translate-y-16', 'opacity-0');
+      }, 2500);
+    }
+
+    function selectContentType(type) {
+      currentContentType = type === "micro_headline" ? "micro_headline" : "article";
+      const isMicro = currentContentType === "micro_headline";
+      const articleButton = document.getElementById("contentTypeArticle");
+      const microButton = document.getElementById("contentTypeMicro");
+      articleButton.setAttribute("aria-pressed", String(!isMicro));
+      microButton.setAttribute("aria-pressed", String(isMicro));
+      articleButton.className = !isMicro
+        ? "py-2 rounded-lg border-2 border-red-500 bg-red-500/10 text-red-600 text-xs font-bold"
+        : "py-2 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--muted-foreground)] text-xs font-bold";
+      microButton.className = isMicro
+        ? "py-2 rounded-lg border-2 border-red-500 bg-red-500/10 text-red-600 text-xs font-bold"
+        : "py-2 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--muted-foreground)] text-xs font-bold";
+      document.getElementById("aiImageToggle").disabled = isMicro;
+      if (isMicro) document.getElementById("aiImageToggle").checked = false;
+      toggleAiImageOptions();
+      document.getElementById("qualityTierCard").classList.toggle("hidden", isMicro);
+      document.getElementById("copyContentButtonText").textContent = isMicro ? "复制微头条" : "复制文章";
+    }
+
+    function toggleSeparateImageConfig() {
+      const checked = document.getElementById('cfgSeparateImage').checked;
+      const box = document.getElementById('separateImageInputs');
+      if (checked) {
+        box.classList.remove('hidden');
+      } else {
+        box.classList.add('hidden');
+      }
+    }
+
+    function applyCodeKeyPreset() {
+      document.getElementById('cfgSeparateImage').checked = true;
+      toggleSeparateImageConfig();
+      document.getElementById('cfgImageBaseUrl').value = 'https://api.codekey.ai/v1';
+      document.getElementById('cfgImageModel').value = 'gpt-image-2';
+      showToast('已填入 CodeKey 规范地址与模型！请粘贴在 CodeKey 新建的专属生图 Key');
+    }
+
+    async function loadConfiguration() {
+      try {
+        const res = await fetch(`${API_BASE}/api/config`);
+        if (res.ok) {
+          const cfg = await res.json();
+          document.getElementById('cfgBaseUrl').value = cfg.base_url || "";
+          document.getElementById('cfgApiKey').value = cfg.api_key || "";
+          document.getElementById('cfgTextModel').value = cfg.text_model || "deepseek-chat";
+          document.getElementById('cfgImageModel').value = cfg.image_model || "dall-e-3";
+
+          if (cfg.image_source_preference) {
+            const prefElem = document.getElementById('cfgImageSourcePref');
+            if (prefElem) prefElem.value = cfg.image_source_preference;
+            const uiPrefElem = document.getElementById('imageSourcePref');
+            if (uiPrefElem) uiPrefElem.value = cfg.image_source_preference;
+          }
+
+          document.getElementById('cfgSeparateImage').checked = !!cfg.use_separate_image_config;
+          document.getElementById('cfgImageBaseUrl').value = cfg.image_base_url || "";
+          document.getElementById('cfgImageApiKey').value = cfg.image_api_key || "";
+          toggleSeparateImageConfig();
+
+          let host = "未配置";
+          if (cfg.base_url) {
+            try {
+              host = new URL(cfg.base_url).hostname;
+            } catch (err) {
+              host = cfg.base_url.replace(/^https?:\/\//, '').split('/')[0] || cfg.base_url;
+            }
+          }
+          document.getElementById('topBaseUrl').innerText = host;
+          document.getElementById('topTextModel').innerText = cfg.text_model || "deepseek-chat";
+          document.getElementById('topImageModel').innerText = cfg.image_model || "dall-e-3";
+
+          if (!cfg.api_key) {
+            document.getElementById('cfgStatusDot').className = "w-2 h-2 rounded-full bg-amber-500 animate-pulse";
+          } else {
+            document.getElementById('cfgStatusDot').className = "w-2 h-2 rounded-full bg-emerald-500";
+          }
+        }
+      } catch (e) {
+        console.error("Failed to load config", e);
+      }
+    }
+
+    async function saveConfiguration(silent = false) {
+      const payload = {
+        base_url: document.getElementById('cfgBaseUrl').value.trim(),
+        api_key: document.getElementById('cfgApiKey').value.trim(),
+        text_model: document.getElementById('cfgTextModel').value.trim() || "deepseek-chat",
+        image_model: document.getElementById('cfgImageModel').value.trim() || "dall-e-3",
+        use_separate_image_config: document.getElementById('cfgSeparateImage').checked,
+        image_base_url: document.getElementById('cfgImageBaseUrl').value.trim(),
+        image_api_key: document.getElementById('cfgImageApiKey').value.trim(),
+        quality_tier: document.querySelector('input[name="qualityTier"]:checked')?.value || "master",
+        ai_image_enabled: document.getElementById('aiImageToggle').checked,
+        image_mode: document.getElementById('imageMode').value,
+        image_style: document.getElementById('imageStyle').value,
+        image_source_preference: document.getElementById('imageSourcePref')?.value || document.getElementById('cfgImageSourcePref')?.value || "web_first"
+      };
+
+      try {
+        const res = await fetch(`${API_BASE}/api/config`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          if (!silent) {
+            closeSettingsModal();
+            showToast("中转站与 API 配置已持久化保存！");
+          }
+          await loadConfiguration();
+          return true;
+        }
+      } catch (e) {
+        if (!silent) showToast("保存配置失败，请检查服务状态");
+      }
+      return false;
+    }
+
+    async function testImageConnection() {
+      const btn = document.getElementById('testImageBtn');
+      const statusEl = document.getElementById('imageTestStatus');
+      const detailEl = document.getElementById('imageTestDetailBox');
+      btn.disabled = true;
+      statusEl.innerHTML = '<span class="text-amber-500 animate-pulse font-medium">正在请求生图端点...</span>';
+      detailEl.classList.add('hidden');
+
+      // 实时静默保存当前输入的数据
+      await saveConfiguration(true);
+
+      try {
+        const res = await fetch(`${API_BASE}/api/config/test-image`, { method: "POST" });
+        const data = await res.json();
+        detailEl.classList.remove('hidden');
+        if (data.success) {
+          statusEl.innerHTML = '<span class="text-emerald-500 font-bold">✅ 连接成功</span>';
+          detailEl.className = 'p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 text-[10px] font-mono whitespace-pre-wrap break-all';
+          detailEl.innerText = data.message;
+        } else {
+          statusEl.innerHTML = '<span class="text-red-500 font-bold">❌ 权限/地址异常</span>';
+          detailEl.className = 'p-2 rounded-lg bg-red-500/10 border border-red-500/20 text-red-600 text-[10px] font-mono whitespace-pre-wrap break-all';
+          detailEl.innerText = data.error;
+        }
+      } catch (e) {
+        statusEl.innerHTML = '<span class="text-red-500 font-bold">❌ 请求失败</span>';
+        detailEl.classList.remove('hidden');
+        detailEl.className = 'p-2 rounded-lg bg-red-500/10 border border-red-500/20 text-red-600 text-[10px] font-mono whitespace-pre-wrap break-all';
+        detailEl.innerText = "网络异常: " + e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function switchScene(scene) {
+      const offCard = document.getElementById('sceneCard-official');
+      const genCard = document.getElementById('sceneCard-general');
+      const offInput = offCard.querySelector('input');
+      const genInput = genCard.querySelector('input');
+
+      if (scene === 'political_authoritative') {
+        offInput.checked = true;
+        genInput.checked = false;
+        offCard.className = "cursor-pointer border-2 border-blue-500 bg-blue-500/10 rounded-lg p-2.5 flex flex-col gap-1 transition-all";
+        offCard.querySelector('span').className = "font-bold text-blue-600 flex items-center gap-1";
+        genCard.className = "cursor-pointer border border-[var(--border)] bg-[var(--content)] hover:border-blue-400 rounded-lg p-2.5 flex flex-col gap-1 transition-all";
+        genCard.querySelector('span').className = "font-bold text-[var(--foreground)] flex items-center gap-1";
+
+        const steadyRadio = document.querySelector('input[name="titleMode"][value="steady"]');
+        if (steadyRadio) steadyRadio.checked = true;
+      } else {
+        genInput.checked = true;
+        offInput.checked = false;
+        genCard.className = "cursor-pointer border-2 border-blue-500 bg-blue-500/10 rounded-lg p-2.5 flex flex-col gap-1 transition-all";
+        genCard.querySelector('span').className = "font-bold text-blue-600 flex items-center gap-1";
+        offCard.className = "cursor-pointer border border-[var(--border)] bg-[var(--content)] hover:border-blue-400 rounded-lg p-2.5 flex flex-col gap-1 transition-all";
+        offCard.querySelector('span').className = "font-bold text-[var(--foreground)] flex items-center gap-1";
+
+        const modRadio = document.querySelector('input[name="titleMode"][value="moderate"]');
+        if (modRadio) modRadio.checked = true;
+      }
+    }
+
+    function selectQualityTier(tier) {
+      const tiers = [
+        { id: 'speed', title: '极速轻修', desc: '⚡ <strong>极速轻修包含</strong>：快速同义词重构、语序变换与行文润色，保持原结构，消除重复度，适合快讯。' },
+        { id: 'deep', title: '深度重塑', desc: '📖 <strong>深度重塑包含</strong>：重构逻辑大纲，提取关键论点，用头条通俗口语短段落重新起稿，层次分明。' },
+        { id: 'master', title: '爆款大师', desc: '🎯 <strong>大师策略包含</strong>：自动提炼头条三段式悬念开头、段落控制在3句内、剔除“总而言之”等AI特征词、强化读者评论互动。' }
+      ];
+
+      tiers.forEach(t => {
+        const card = document.getElementById(`tierCard-${t.id}`);
+        const input = card.querySelector('input');
+        const titleSpan = card.querySelector('.tier-title');
+
+        if (t.id === tier) {
+          input.checked = true;
+          card.className = "relative cursor-pointer border-2 border-red-500 bg-red-500/10 rounded-lg p-2.5 text-center flex flex-col items-center justify-center gap-1 transition-all shadow-xs";
+          titleSpan.className = "text-xs font-bold tier-title text-red-600";
+          document.getElementById('tierDescText').innerHTML = t.desc;
+        } else {
+          input.checked = false;
+          card.className = "relative cursor-pointer border border-[var(--border)] bg-[var(--content)] hover:border-red-400 rounded-lg p-2.5 text-center flex flex-col items-center justify-center gap-1 transition-all";
+          titleSpan.className = "text-xs font-bold tier-title text-[var(--foreground)]";
+        }
+      });
+      showToast(`已切换至【${tiers.find(x => x.id === tier).title}】转写档位`);
+    }
+
+    function switchInputMode(mode) {
+      if (mode === 'url') {
+        document.getElementById('urlInputGroup').classList.remove('hidden');
+        document.getElementById('textInputGroup').classList.add('hidden');
+        document.getElementById('tabUrlBtn').className = 'px-2 py-0.5 rounded font-medium bg-[var(--content)] text-[var(--foreground)] border border-[var(--border)]';
+        document.getElementById('tabTextBtn').className = 'px-2 py-0.5 rounded font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)]';
+      } else {
+        document.getElementById('urlInputGroup').classList.add('hidden');
+        document.getElementById('textInputGroup').classList.remove('hidden');
+        document.getElementById('tabTextBtn').className = 'px-2 py-0.5 rounded font-medium bg-[var(--content)] text-[var(--foreground)] border border-[var(--border)]';
+        document.getElementById('tabUrlBtn').className = 'px-2 py-0.5 rounded font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)]';
+      }
+    }
+
+    function toggleAiImageOptions() {
+      const checked = document.getElementById('aiImageToggle').checked;
+      const opts = document.getElementById('aiImageOptions');
+      if (checked) {
+        opts.classList.remove('opacity-40', 'pointer-events-none');
+      } else {
+        opts.classList.add('opacity-40', 'pointer-events-none');
+      }
+    }
+
+    function updateDetectionBadge(isOfficial, sourceName, reason, allowSourceNote = true) {
+      const badge = document.getElementById('sourceDetectionBadge');
+      const iconEl = document.getElementById('badgeIcon');
+      const titleEl = document.getElementById('badgeTitle');
+      const descEl = document.getElementById('badgeDesc');
+
+      const isCleanStr = (r) => (r && r !== 'undefined' && r !== 'null' && typeof r === 'string' && r.trim().length > 0);
+
+      if (isOfficial) {
+        badge.className = "p-2 rounded-lg bg-blue-500/10 border border-blue-500/20 text-xs text-blue-600 flex items-start gap-1.5";
+        if (iconEl) iconEl.innerText = "🏛️";
+        const cleanSrc = isCleanStr(sourceName) ? sourceName : "权威机构";
+        titleEl.innerText = `自动识别：官方权威稿件（${cleanSrc}）`;
+        const validReason = isCleanStr(reason) ? reason : "原文包含官方机构或权威媒体信源特征";
+        descEl.innerText = allowSourceNote
+          ? `${validReason}。已为您自动锁定直接引语、开启稳妥标题与文末信源声明！`
+          : `${validReason}。已启用权威内容风控；手动粘贴未验证发布账号，不自动添加来源尾注。`;
+        switchScene('political_authoritative');
+        document.getElementById('sourceNameInput').value = allowSourceNote ? cleanSrc : '';
+        document.getElementById('includeSourceNote').checked = allowSourceNote;
+      } else {
+        badge.className = "p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-600 flex items-start gap-1.5";
+        if (iconEl) iconEl.innerText = "🚀";
+        titleEl.innerText = `自动识别：大众资讯/商业科技/生活科普`;
+        const validReason = isCleanStr(reason) ? reason : "未检测到官方权威信源特征，属于大众商业/科技类文章";
+        descEl.innerText = `${validReason}。已启用常规信息流创作模式。`;
+        switchScene('general_info');
+        document.getElementById('sourceNameInput').value = '';
+        document.getElementById('includeSourceNote').checked = false;
+      }
+    }
+
+    // 抓取解析
+    async function handleParse() {
+      const url = document.getElementById('articleUrl').value.trim();
+      if (!url) {
+        showToast("请先输入需要抓取的文章链接");
+        return;
+      }
+
+      const btn = document.getElementById('parseBtn');
+      const text = document.getElementById('parseBtnText');
+      text.innerText = "抓取中...";
+      btn.disabled = true;
+
+      try {
+        const res = await fetch(`${API_BASE}/api/parse`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: url })
+        });
+        const data = await res.json();
+        if (data.success) {
+          currentParsedData = { title: data.title, content: data.content };
+          document.getElementById('parsedInfoBox').classList.remove('hidden');
+          document.getElementById('parsedTitle').innerText = data.title || "解析成功";
+          document.getElementById('parsedSnippet').innerText = data.content.slice(0, 150) + "...";
+          document.getElementById('parsedMeta').innerText = `字数: ${data.word_count}字 · 图片: ${data.image_count}张已缓存`;
+
+          // 核心亮点：以服务端严谨信源风控为准，杜绝正文随口提及被误标部委
+          let isOfficial = Boolean(data.is_official);
+          let detectedSource = data.detected_source || (isOfficial ? "权威时政要闻" : "普通资讯/商业自媒体");
+          let officialReason = data.official_reason || (isOfficial ? "经严格核实为官方权威信源" : "未检测到官方权威信源发布主体特征，判定为大众商业/自媒体资讯");
+
+          updateDetectionBadge(isOfficial, detectedSource, officialReason);
+          if (data.source_url && data.source_url.includes('/trending/')) {
+            showToast(`已从热点视频/事件中智能提炼 5W1H 事实底稿！可直接点击下方“开始转写”成文！`);
+          } else {
+            showToast(isOfficial ? `检测到官方权威信源【${detectedSource}】，已开启最高安全风控！` : "检测为大众商业/科技文章，已启用信息流创作模式！");
+          }
+        } else {
+          showToast("解析失败：" + (data.error || "未知错误"));
+        }
+      } catch (e) {
+        showToast("抓取请求异常：" + (e.name === 'TypeError' ? "无法连接到本地服务(127.0.0.1:8000)，请确认后台服务已启动" : e.message));
+      } finally {
+        text.innerText = "一键抓取";
+        btn.disabled = false;
+      }
+    }
+
+    function handleManualParse() {
+      const t = document.getElementById('manualTitle').value.trim();
+      const c = document.getElementById('manualContent').value.trim();
+      if (!c) {
+        showToast("请先填入正文内容");
+        return;
+      }
+      currentParsedData = { title: t || "手动输入文章", content: c };
+      document.getElementById('parsedInfoBox').classList.remove('hidden');
+      document.getElementById('parsedTitle').innerText = currentParsedData.title;
+      document.getElementById('parsedSnippet').innerText = c.slice(0, 150) + "...";
+      document.getElementById('parsedMeta').innerText = `字数: ${c.length}字`;
+
+      const textToScan = (t + " " + c.slice(0, 1500));
+      const officialKws = ["新华社", "新华网", "人民日报", "人民网", "央视新闻", "央视网", "求是", "国务院", "外交部", "工信部", "政治局"];
+      const foundKw = officialKws.find(kw => textToScan.includes(kw));
+      if (foundKw) {
+        updateDetectionBadge(true, foundKw, `原文包含【${foundKw}】官方机构署名`, false);
+      } else {
+        updateDetectionBadge(false, "大众媒体", "未检测到官方权威信源特征，属于大众商业/科技类文章", false);
+      }
+      showToast("手动正文导入成功！");
+    }
+
+    function loadSampleData() {
+      document.getElementById('articleUrl').value = "https://mp.weixin.qq.com/s/sample_ai_robotics_toutiao";
+      currentParsedData = {
+        title: "具身智能与仿生机器人技术路线全面对比：产业化落地前夜的思考",
+        content: `近年来随着大模型泛化能力的提升，具身智能正在经历从实验室原型到工业落地的高速转型。
+某些厂商宣称拥有全网最顶级的关节算法，能100%彻底解决故障率问题，但这本身违反客观规律。
+算一笔账就全明白了。一台高自由度的人形机器人，整机成本动辄80万到150万。而一个熟练产业工人，一年综合用工成本大约在8万到10万左右。
+更致命的是维护成本。传统机械臂坏了换个轴承半天搞定，人形机器人一旦摔倒，光谐波减速器和传感器检修就得返厂大修半个月。
+行业真正需要的，不是一个会跟领导握手合影的花架子，而是在脏活、累活、高危环境下不知疲倦的实用工具。
+你看好未来三年内人形机器人真正进厂打螺丝吗？欢迎在评论区留下你的真知灼见！`
+      };
+      document.getElementById('parsedInfoBox').classList.remove('hidden');
+      document.getElementById('parsedTitle').innerText = currentParsedData.title;
+      document.getElementById('parsedSnippet').innerText = currentParsedData.content.slice(0, 150) + "...";
+      document.getElementById('parsedMeta').innerText = "字数: 380字 · 测试素材已就绪";
+
+      updateDetectionBadge(false, "大众商业/科技", "该文章属于大众科技与产业深度报道，未包含官方通稿特征");
+      showToast("已载入测试素材，已启用大众科技创作模式！");
+    }
+
+    // 开始智能转写
+    function handleTransformSuccess(data) {
+      currentContentType = data.content_type || currentContentType;
+      currentRewrittenData = {
+        titles: data.titles,
+        selectedTitle: data.selected_title,
+        content: data.content,
+        summary: data.summary,
+        tags: data.tags,
+        wordCount: data.word_count,
+        contentType: currentContentType
+      };
+
+      const isMicro = currentContentType === "micro_headline";
+      selectContentType(currentContentType);
+      document.getElementById("packagingCard").classList.toggle("hidden", isMicro);
+      document.getElementById("titleList").parentElement.classList.toggle("hidden", isMicro);
+      document.getElementById("currentArticleTitle").classList.toggle("hidden", isMicro);
+      document.getElementById("readTime").parentElement.classList.toggle("hidden", isMicro);
+      if (!isMicro) {
+        renderPackaging(data.summary, data.tags);
+        renderTitles(data.titles);
+      }
+      renderArticle(isMicro ? "微头条" : data.selected_title, data.content, data.word_count, data.read_time_minutes);
+
+      if (data.audit_result) {
+        currentAuditData = data.audit_result;
+        renderAudit(data.audit_result);
+        const score = data.audit_result.total_score;
+        const passed = data.audit_result.passed_gate;
+        if (isMicro) {
+          showToast(data.audit_result.success
+            ? "微头条已生成，事实与合规检查完成"
+            : "微头条已生成，但质检服务未完成，请查看日志");
+        } else if (passed) {
+          showToast(`🎉 转写质检完成！综合评分 ${score} 分，成功突破 90 分门禁！`);
+        } else {
+          showToast(`⚠️ 转写完成，质检得分为 ${score} 分（未满 90 分门禁）。已生成优化建议，可点击右上角看板或日志查阅！`);
+        }
+      }
+      
+      const badge = document.getElementById('logBadge');
+      if (badge) {
+        badge.innerText = `${latestExecutionLogs.length} 步已完成`;
+        badge.className = 'ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-600 border border-emerald-500/30';
+      }
+    }
+
+    async function handleStartTransform() {
+      if (!currentParsedData.content) {
+        showToast("请先解析文章或载入测试素材");
+        return;
+      }
+
+      const spinner = document.getElementById('transformSpinner');
+      const text = document.getElementById('transformBtnText');
+      const btn = document.getElementById('transformBtn');
+      const sourceName = document.getElementById('sourceNameInput').value.trim();
+
+      spinner.classList.remove('hidden');
+      text.innerText = "AI 正在深度重塑与生成配图中...";
+      btn.disabled = true;
+
+      const payload = {
+        title: currentParsedData.title,
+        content: currentParsedData.content,
+        source_title: currentParsedData.title,
+        source_content: currentParsedData.content,
+        content_type: currentContentType,
+        scene: document.querySelector('input[name="articleScene"]:checked')?.value || "political_authoritative",
+        title_mode: document.querySelector('input[name="titleMode"]:checked')?.value || "steady",
+        source_name: sourceName,
+        include_source_note: document.getElementById('includeSourceNote').checked && Boolean(sourceName),
+        quality_tier: document.querySelector('input[name="qualityTier"]:checked')?.value || "master",
+        generate_images: currentContentType === "article" && document.getElementById('aiImageToggle').checked,
+        image_mode: document.getElementById('imageMode').value,
+        image_style: document.getElementById('imageStyle').value,
+        image_source_preference: document.getElementById('imageSourcePref')?.value || "web_first",
+        fallback_cached_images: currentParsedData.images || []
+      };
+
+      try {
+        // 自动切到执行日志 Tab，让用户实时看到每一步执行轨迹
+        latestExecutionLogs = [];
+        renderExecutionLogs([]);
+        switchRightTab('logs');
+        const badge = document.getElementById('logBadge');
+        if (badge) {
+          badge.innerText = "实时执行中...";
+          badge.className = 'ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-600 border border-amber-500/30 animate-pulse';
+        }
+
+        // 优先使用 SSE 实时流式日志接口
+        let useSse = true;
+        try {
+          const res = await fetch(`${API_BASE}/api/rewrite-stream`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+
+          if (!res.ok || !res.body) {
+            throw new Error(`SSE not available: ${res.status}`);
+          }
+
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder("utf-8");
+          let buffer = "";
+
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const chunks = buffer.split("\n\n");
+            buffer = chunks.pop();
+
+            for (const chunk of chunks) {
+              const line = chunk.trim();
+              if (!line.startsWith("data:")) continue;
+              const jsonStr = line.slice(5).trim();
+              if (!jsonStr) continue;
+              try {
+                const event = JSON.parse(jsonStr);
+                if (event.type === "log" && event.item) {
+                  appendSingleExecutionLog(event.item);
+                } else if (event.type === "done" && event.data) {
+                  if (event.data.success) {
+                    handleTransformSuccess(event.data);
+                  } else {
+                    showToast("转写失败：" + (event.data.error || "大模型请求异常"));
+                  }
+                } else if (event.type === "error") {
+                  showToast("转写执行异常：" + (event.error || "大模型响应错误"));
+                }
+              } catch (parseErr) {
+                console.error("SSE JSON parse error", parseErr);
+              }
+            }
+          }
+        } catch (streamErr) {
+          console.warn("SSE stream failed, falling back to legacy endpoint", streamErr);
+          useSse = false;
+        }
+
+        if (!useSse) {
+          // 降级回传传统单次请求接口
+          const res = await fetch(`${API_BASE}/api/rewrite`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+          if (data.success) {
+            if (data.logs) renderExecutionLogs(data.logs);
+            handleTransformSuccess(data);
+          } else {
+            if (data.logs) renderExecutionLogs(data.logs);
+            showToast("转写失败：" + (data.error || "大模型请求异常"));
+          }
+        }
+      } catch (e) {
+        showToast("请求失败：" + (e.name === 'TypeError' ? "无法连接到本地服务(127.0.0.1:8000)，请确认后台服务已启动" : e.message));
+      } finally {
+        spinner.classList.add('hidden');
+        text.innerText = "🚀 重新生成与质检";
+        btn.disabled = false;
+      }
+    }
+
+    function renderPackaging(summary, tags) {
+      const card = document.getElementById('packagingCard');
+      const sumEl = document.getElementById('toutiaoSummary');
+      const tagsEl = document.getElementById('toutiaoTags');
+
+      if (summary) {
+        card.classList.remove('hidden');
+        sumEl.innerText = summary;
+      }
+
+      tagsEl.innerHTML = "";
+      if (tags && tags.length > 0) {
+        tags.forEach(t => {
+          const span = document.createElement("span");
+          span.className = "px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 text-[10px] font-semibold border border-blue-500/20 cursor-pointer hover:bg-blue-500/20";
+          span.innerText = t;
+          span.title = "点击复制该标签";
+          span.onclick = () => {
+            navigator.clipboard.writeText(t);
+            showToast(`已复制标签: ${t}`);
+          };
+          tagsEl.appendChild(span);
+        });
+      }
+    }
+
+    function copySummaryText() {
+      const txt = document.getElementById('toutiaoSummary').innerText;
+      if (txt) {
+        navigator.clipboard.writeText(txt);
+        showToast("📋 已复制头条发文摘要！可在后台摘要框直接粘贴");
+      }
+    }
+
+    // 渲染标题列表
+    function renderTitles(titles) {
+      const container = document.getElementById('titleList');
+      container.innerHTML = "";
+      if (!titles || titles.length === 0) return;
+
+      titles.forEach((t, idx) => {
+        const b = document.createElement("button");
+        b.className = idx === 0
+          ? "px-2.5 py-1 rounded-md border-2 border-red-500 bg-red-500/10 text-red-600 font-bold whitespace-nowrap cursor-pointer"
+          : "px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] hover:border-red-400 whitespace-nowrap cursor-pointer";
+        b.innerText = t;
+        b.onclick = () => {
+          document.querySelectorAll('#titleList button').forEach(el => {
+            el.className = "px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] hover:border-red-400 whitespace-nowrap cursor-pointer";
+          });
+          b.className = "px-2.5 py-1 rounded-md border-2 border-red-500 bg-red-500/10 text-red-600 font-bold whitespace-nowrap cursor-pointer";
+          currentRewrittenData.selectedTitle = t;
+          document.getElementById('currentArticleTitle').innerText = t;
+          showToast("已切换主标题");
+        };
+        container.appendChild(b);
+      });
+    }
+
+    // 简单 Markdown 解析渲染器
+    function renderArticle(title, markdownContent, wordCount, readTime) {
+      document.getElementById('currentArticleTitle').innerText = title;
+      document.getElementById('readTime').innerText = `预计阅读 ${readTime || 3} 分钟`;
+      document.getElementById('bottomWordCount').innerText = `当前字数：${wordCount}字`;
+
+      const body = document.getElementById('articleBody');
+      const paragraphs = markdownContent.split("\n\n");
+      let html = "";
+
+      paragraphs.forEach((p, idx) => {
+        p = p.trim();
+        if (!p) return;
+
+        // 图片解析：![caption](url)
+        const imgMatch = p.match(/!\[([^\]]*)\]\((https?:\/\/[^\s\)]+|\/storage\/images\/[^\s\)]+)\)/);
+        if (imgMatch) {
+          const caption = imgMatch[1] || "AI 生成配图";
+          const imgUrl = imgMatch[2];
+          const textBeforeImage = p.slice(0, imgMatch.index).trim();
+          if (textBeforeImage) {
+            if (idx === 0) {
+              html += `<p class="font-bold text-base leading-relaxed text-red-600 bg-red-500/5 p-3 rounded-lg border-l-4 border-red-600">${textBeforeImage}</p>`;
+            } else {
+              html += `<p class="leading-relaxed">${textBeforeImage}</p>`;
+            }
+          }
+          html += `
+            <div class="my-4 rounded-xl overflow-hidden border border-[var(--border)] bg-[var(--content)] shadow-sm">
+              <div class="relative aspect-video w-full bg-[var(--card)] flex items-center justify-center overflow-hidden">
+                <img src="${imgUrl}" alt="${caption}" class="w-full h-full object-cover" 
+                     onerror="this.onerror=null; this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');" />
+                <div class="hidden flex flex-col items-center justify-center p-6 text-center text-[var(--muted-foreground)] space-y-1.5">
+                  <span class="text-2xl">🖼️</span>
+                  <span class="text-xs font-semibold">${caption}</span>
+                  <span class="text-[10px] opacity-75">（外链受防盗链保护，在右上角【API配置】填入专属生图Key即可自动AI生图）</span>
+                </div>
+              </div>
+              <div class="p-2 text-center text-xs text-[var(--muted-foreground)] bg-[var(--card)] border-t border-[var(--border)]">
+                ${caption}
+              </div>
+            </div>
+          `;
+          return;
+        }
+
+        // 二级标题
+        if (p.startsWith("## ")) {
+          html += `<h2 class="text-base font-bold pt-3 text-[var(--foreground)] border-l-2 border-red-500 pl-2">${p.replace("## ", "")}</h2>`;
+          return;
+        }
+
+        // 第一段黄金 Hook
+        if (idx === 0) {
+          html += `<p class="font-bold text-base leading-relaxed text-red-600 bg-red-500/5 p-3 rounded-lg border-l-4 border-red-600">${p}</p>`;
+          return;
+        }
+
+        // 结尾互动
+        if (idx === paragraphs.length - 1 && (p.includes("评论") || p.includes("站队") || p.includes("你看好"))) {
+          html += `<p class="p-3 bg-[var(--content)] rounded-lg text-xs leading-relaxed border border-[var(--border)]"><strong class="text-red-600">【互动讨论】：</strong>${p}</p>`;
+          return;
+        }
+
+        html += `<p class="leading-relaxed">${p}</p>`;
+      });
+
+      body.innerHTML = html;
+    }
+
+    // 运行质检审查
+    async function runAudit(title, content) {
+      const currentScene = document.querySelector('input[name="articleScene"]:checked')?.value || "political_authoritative";
+      try {
+        const res = await fetch(`${API_BASE}/api/audit`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title,
+            content,
+            scene: currentScene,
+            source_title: currentParsedData.title,
+            source_content: currentParsedData.content,
+            quality_tier: "master"
+          })
+        });
+        const data = await res.json();
+        if (data.success) {
+          currentAuditData = data;
+          renderAudit(data);
+        }
+      } catch (e) {
+        console.error("Audit error", e);
+      }
+    }
+
+    function renderAudit(data) {
+      const score = data.total_score;
+      const passed = data.passed_gate;
+
+      // 更新时政四大合规指标
+      const bQuote = document.getElementById('badgeQuote');
+      const bNoBinary = document.getElementById('badgeNoBinary');
+      const bPoliticalSafe = document.getElementById('badgePoliticalSafe');
+      const bSourceNote = document.getElementById('badgeSourceNote');
+
+      if (bQuote) {
+        bQuote.innerHTML = data.quote_integrity 
+          ? '<span class="text-[10px] block text-[var(--muted-foreground)]">事实引语保真</span><span class="text-xs font-bold text-emerald-600">✅ 100% 原样保留</span>'
+          : '<span class="text-[10px] block text-[var(--muted-foreground)]">事实引语保真</span><span class="text-xs font-bold text-red-500">❌ 疑似引语改动</span>';
+        bQuote.className = data.quote_integrity ? "p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-center" : "p-2.5 rounded-lg bg-red-500/10 border border-red-500/20 text-center";
+      }
+
+      if (bNoBinary) {
+        bNoBinary.innerHTML = data.no_binary_opposition
+          ? '<span class="text-[10px] block text-[var(--muted-foreground)]">社会导向排查</span><span class="text-xs font-bold text-emerald-600">✅ 无对立与站队</span>'
+          : '<span class="text-[10px] block text-[var(--muted-foreground)]">社会导向排查</span><span class="text-xs font-bold text-red-500">❌ 存在二元对立</span>';
+        bNoBinary.className = data.no_binary_opposition ? "p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-center" : "p-2.5 rounded-lg bg-red-500/10 border border-red-500/20 text-center";
+      }
+
+      if (bPoliticalSafe) {
+        bPoliticalSafe.innerHTML = data.political_risk_free
+          ? '<span class="text-[10px] block text-[var(--muted-foreground)]">时政标题党风控</span><span class="text-xs font-bold text-emerald-600">✅ 0 违规煽动词</span>'
+          : '<span class="text-[10px] block text-[var(--muted-foreground)]">时政标题党风控</span><span class="text-xs font-bold text-red-500">❌ 命中时政夸大词</span>';
+        bPoliticalSafe.className = data.political_risk_free ? "p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-center" : "p-2.5 rounded-lg bg-red-500/10 border border-red-500/20 text-center";
+      }
+
+      if (bSourceNote) {
+        bSourceNote.innerHTML = data.source_note_attached
+          ? '<span class="text-[10px] block text-[var(--muted-foreground)]">权威信源留痕</span><span class="text-xs font-bold text-emerald-600">✅ 已附带尾注</span>'
+          : '<span class="text-[10px] block text-[var(--muted-foreground)]">权威信源留痕</span><span class="text-xs font-bold text-amber-500">⚠️ 建议开启尾注</span>';
+        bSourceNote.className = data.source_note_attached ? "p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-center" : "p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-center";
+      }
+
+      document.getElementById('scoreDisplay').innerText = score;
+      const banner = document.getElementById('scoreBanner');
+      const statusText = document.getElementById('scoreStatusText');
+      const badge = document.getElementById('auditBadge');
+
+      if (passed) {
+        banner.className = "p-5 rounded-2xl border border-emerald-500/40 bg-gradient-to-br from-emerald-500/15 via-[var(--card)] to-[var(--card)] score-glow-success space-y-4 transition-all";
+        document.getElementById('scoreDisplay').className = "text-4xl text-emerald-500 font-mono font-black";
+        statusText.className = "text-xs font-bold text-emerald-500 tracking-wider uppercase flex items-center gap-1.5";
+        statusText.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span> 读者视角综合打分 · 已突破90分门禁 (极高推流概率)';
+        badge.className = "ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-emerald-500 text-white";
+        badge.innerText = `${score}分 · 审核通过`;
+      } else {
+        banner.className = "p-5 rounded-2xl border border-amber-500/30 bg-gradient-to-br from-amber-500/10 via-[var(--card)] to-[var(--card)] score-glow space-y-4";
+        document.getElementById('scoreDisplay').className = "text-4xl text-amber-500 font-mono font-bold";
+        statusText.className = "text-xs font-bold text-amber-500 tracking-wider uppercase flex items-center gap-1.5";
+        statusText.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span> 读者视角综合打分 · 当前未达门禁';
+        badge.className = "ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-500 text-white";
+        badge.innerText = `${score}分 · 需优化`;
+      }
+
+      // 渲染四个维度
+      if (data.dimensions && data.dimensions.length >= 4) {
+        for (let i = 0; i < 4; i++) {
+          const d = data.dimensions[i];
+          const valEl = document.getElementById(`dim${i+1}`);
+          const barEl = document.getElementById(`dim${i+1}Bar`);
+          if (valEl && barEl) {
+            valEl.innerText = `${d.score} / ${d.max_score}分`;
+            const pct = Math.round((d.score / d.max_score) * 100);
+            barEl.style.width = `${pct}%`;
+            barEl.className = d.score >= d.max_score * 0.9 ? "bg-emerald-500 h-full rounded-full" : "bg-amber-500 h-full rounded-full";
+          }
+        }
+      }
+
+      // 诊断报告列表
+      const dContainer = document.getElementById('diagnosisList');
+      dContainer.innerHTML = "";
+      if (data.diagnosis && data.diagnosis.length > 0) {
+        data.diagnosis.forEach(d => {
+          const div = document.createElement("div");
+          div.className = "p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] text-xs text-[var(--muted-foreground)]";
+          div.innerText = d;
+          dContainer.appendChild(div);
+        });
+      } else {
+        dContainer.innerHTML = `<div class="p-3 text-xs text-emerald-500 font-medium">✓ 未发现显著扣分点，结构与节奏优秀！</div>`;
+      }
+
+      // 违规词列表
+      const vContainer = document.getElementById('violationList');
+      const vCount = document.getElementById('violationCount');
+      vContainer.innerHTML = "";
+      if (data.violations && data.violations.length > 0) {
+        vCount.innerText = `检测出 ${data.violations.length} 个高危违规/极限词`;
+        vCount.className = "text-xs font-bold text-amber-500";
+        data.violations.forEach(v => {
+          const div = document.createElement("div");
+          div.className = "p-3 rounded-lg bg-red-500/5 border border-red-500/20 flex items-center justify-between text-xs";
+          div.innerHTML = `
+            <div>
+              <span class="font-bold text-red-500">${v.type}: “${v.word}”</span>
+              <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5">${v.reason}</p>
+            </div>
+            <span class="text-[11px] text-emerald-500 font-medium">建议替换为: “${v.replacement_suggestion}”</span>
+          `;
+          vContainer.appendChild(div);
+        });
+        document.getElementById('fixViolationBtn').classList.remove('hidden');
+      } else {
+        vCount.innerText = "✓ 违禁词已清空 (0 风险)";
+        vCount.className = "text-xs font-bold text-emerald-500";
+        vContainer.innerHTML = `<div class="p-3 text-xs text-emerald-500 font-medium">✓ 全文未检测出广告法极限词与平台红线词。</div>`;
+        document.getElementById('fixViolationBtn').classList.add('hidden');
+      }
+    }
+
+    // 一键定向修复与提分
+    async function handleAutoFix(fixType) {
+      if (!currentRewrittenData.content) {
+        showToast("暂无可修复的文章内容");
+        return;
+      }
+
+      const btn = fixType === 'violations' ? document.getElementById('fixViolationBtn') : document.getElementById('boostScoreBtn');
+      const oldText = btn.innerText;
+      btn.innerText = "智能重写优化中...";
+      btn.disabled = true;
+
+      const currentScene = document.querySelector('input[name="articleScene"]:checked')?.value || "political_authoritative";
+      const payload = {
+        title: currentRewrittenData.selectedTitle,
+        content: currentRewrittenData.content,
+        source_title: currentParsedData.title,
+        source_content: currentParsedData.content,
+        scene: currentScene,
+        content_type: currentContentType,
+        fix_type: fixType,
+        violations: currentAuditData ? currentAuditData.violations : [],
+        diagnosis: currentAuditData ? currentAuditData.diagnosis : []
+      };
+
+      try {
+        const res = await fetch(`${API_BASE}/api/fix`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success) {
+          currentRewrittenData.content = data.content;
+          currentRewrittenData.selectedTitle = data.title;
+          if (data.summary) currentRewrittenData.summary = data.summary;
+          if (data.tags) currentRewrittenData.tags = data.tags;
+
+          renderArticle(currentContentType === "micro_headline" ? "微头条" : data.title, data.content, data.content.length, Math.max(1, Math.floor(data.content.length / 450)));
+          if (currentContentType === "article" && (data.summary || (data.tags && data.tags.length > 0))) {
+            renderPackaging(data.summary, data.tags);
+          }
+          if (data.logs) {
+            renderExecutionLogs(data.logs);
+          }
+          if (data.audit_result) {
+            currentAuditData = data.audit_result;
+            renderAudit(data.audit_result);
+            const score = data.audit_result.total_score;
+            const passed = data.audit_result.passed_gate;
+            if (fixType === 'violations') {
+              showToast(data.audit_result.violations?.length
+                ? `已完成违规词修复，复测仍发现 ${data.audit_result.violations.length} 项，请检查质检结果。`
+                : "违规词已一键合规修复！");
+            } else if (passed) {
+              showToast(`🎉 提分重塑完成，得分突破至 ${score} 分！`);
+            } else {
+              showToast(`提分重塑完成，当前得分为 ${score} 分（未满 90 分门禁，建议复查扣分项）`);
+            }
+          } else {
+            showToast("优化重构完成！");
+          }
+        } else {
+          showToast("优化失败：" + (data.error || "大模型请求异常"));
+        }
+      } catch (e) {
+        showToast("请求失败：" + (e.name === 'TypeError' ? "无法连接到本地服务(127.0.0.1:8000)，请确认后台服务已启动" : e.message));
+      } finally {
+        btn.innerText = oldText;
+        btn.disabled = false;
+      }
+    }
+
+    let latestExecutionLogs = [];
+
+    function appendSingleExecutionLog(log) {
+      latestExecutionLogs.push(log);
+      const container = document.getElementById('executionLogContainer');
+      const badge = document.getElementById('logBadge');
+      if (badge) {
+        badge.innerText = `${latestExecutionLogs.length} 步实时流`;
+        badge.className = 'ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 border border-emerald-500/30 animate-pulse';
+      }
+
+      if (!container) return;
+      if (container.querySelector('.text-center')) {
+        container.innerHTML = '';
+      }
+
+      const item = document.createElement('div');
+      let borderClass = 'border-[var(--border)] bg-[var(--card)]';
+      let icon = 'ℹ️';
+      let badgeBg = 'bg-neutral-500/10 text-neutral-600 dark:text-neutral-400';
+
+      if (log.level === 'success') {
+        borderClass = 'border-emerald-500/30 bg-emerald-500/5';
+        icon = '✅';
+        badgeBg = 'bg-emerald-500/15 text-emerald-600';
+      } else if (log.level === 'warning') {
+        borderClass = 'border-amber-500/30 bg-amber-500/5';
+        icon = '⚠️';
+        badgeBg = 'bg-amber-500/15 text-amber-600';
+      } else if (log.level === 'error') {
+        borderClass = 'border-red-500/30 bg-red-500/5';
+        icon = '❌';
+        badgeBg = 'bg-red-500/15 text-red-600';
+      }
+
+      item.className = `p-3.5 rounded-xl border ${borderClass} space-y-1.5 transition-all text-xs`;
+      item.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-sm">${icon}</span>
+            <span class="font-bold text-[var(--foreground)] text-xs">${log.title}</span>
+            <span class="px-1.5 py-0.2 rounded text-[9px] font-bold uppercase ${badgeBg}">${log.stage}</span>
+          </div>
+          <span class="text-[10px] text-[var(--muted-foreground)] font-mono">${log.timestamp || ''}</span>
+        </div>
+        <p class="text-[11px] text-[var(--muted-foreground)] leading-relaxed pl-5 whitespace-pre-wrap">${log.message}</p>
+        ${log.details ? `<div class="mt-2 ml-5 p-2 rounded-lg bg-[var(--content)] border border-[var(--border)] text-[10px] text-[var(--muted-foreground)] font-mono whitespace-pre-wrap break-all">${log.details}</div>` : ''}
+      `;
+      container.appendChild(item);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function renderExecutionLogs(logs) {
+      latestExecutionLogs = logs || [];
+      const container = document.getElementById('executionLogContainer');
+      const badge = document.getElementById('logBadge');
+      if (badge) {
+        badge.innerText = `${latestExecutionLogs.length} 步追踪`;
+        badge.className = 'ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-indigo-500/10 text-indigo-600 border border-indigo-500/20';
+      }
+
+      if (!container) return;
+      if (!logs || logs.length === 0) {
+        container.innerHTML = `<div class="p-8 text-center text-xs text-[var(--muted-foreground)] border border-dashed border-[var(--border)] rounded-xl">暂无执行日志。点击左侧“🚀 开始智能转写与 AI 双重视角质检”即可实时查看每一步流转记录。</div>`;
+        return;
+      }
+
+      container.innerHTML = '';
+      logs.forEach((log) => {
+        const item = document.createElement('div');
+        let borderClass = 'border-[var(--border)] bg-[var(--card)]';
+        let icon = 'ℹ️';
+        let badgeBg = 'bg-neutral-500/10 text-neutral-600 dark:text-neutral-400';
+
+        if (log.level === 'success') {
+          borderClass = 'border-emerald-500/30 bg-emerald-500/5';
+          icon = '✅';
+          badgeBg = 'bg-emerald-500/15 text-emerald-600';
+        } else if (log.level === 'warning') {
+          borderClass = 'border-amber-500/30 bg-amber-500/5';
+          icon = '⚠️';
+          badgeBg = 'bg-amber-500/15 text-amber-600';
+        } else if (log.level === 'error') {
+          borderClass = 'border-red-500/30 bg-red-500/5';
+          icon = '❌';
+          badgeBg = 'bg-red-500/15 text-red-600';
+        }
+
+        item.className = `p-3.5 rounded-xl border ${borderClass} space-y-1.5 transition-all text-xs`;
+        item.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-sm">${icon}</span>
+              <span class="font-bold text-[var(--foreground)] text-xs">${log.title}</span>
+              <span class="px-1.5 py-0.2 rounded text-[9px] font-bold uppercase ${badgeBg}">${log.stage}</span>
+            </div>
+            <span class="text-[10px] text-[var(--muted-foreground)] font-mono">${log.timestamp || ''}</span>
+          </div>
+          <div class="text-[11px] text-[var(--foreground)] leading-relaxed pl-6">
+            ${log.message}
+          </div>
+          ${log.details ? `
+            <div class="pl-6 pt-1">
+              <div class="p-2 rounded-lg bg-[var(--content)] border border-[var(--border)] font-mono text-[10px] text-[var(--muted-foreground)] whitespace-pre-wrap break-all">
+                ${log.details}
+              </div>
+            </div>
+          ` : ''}
+        `;
+        container.appendChild(item);
+      });
+    }
+
+    function copyExecutionLogs() {
+      if (!latestExecutionLogs || latestExecutionLogs.length === 0) {
+        showToast("暂无可复制的执行日志");
+        return;
+      }
+      const text = latestExecutionLogs.map(l => `[${l.timestamp}] [${l.stage.toUpperCase()}] ${l.title} - ${l.message}`).join('\n');
+      navigator.clipboard.writeText(text).then(() => {
+        showToast("📋 全流程执行日志已复制到剪贴板！");
+      });
+    }
+
+    function switchRightTab(tab) {
+      const pTab = document.getElementById('tabPreview');
+      const aTab = document.getElementById('tabAudit');
+      const lTab = document.getElementById('tabLogs');
+      const pView = document.getElementById('viewPreview');
+      const aView = document.getElementById('viewAudit');
+      const lView = document.getElementById('viewLogs');
+
+      const activeClass = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--card)] text-red-600 shadow-xs border border-[var(--border)] flex items-center gap-1.5 relative cursor-pointer';
+      const inactiveClass = 'px-3 py-1.5 rounded-lg text-xs font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] flex items-center gap-1.5 transition-colors relative cursor-pointer';
+
+      pView.classList.add('hidden');
+      aView.classList.add('hidden');
+      if (lView) lView.classList.add('hidden');
+
+      pTab.className = inactiveClass;
+      aTab.className = inactiveClass;
+      if (lTab) lTab.className = inactiveClass;
+
+      if (tab === 'preview') {
+        pView.classList.remove('hidden');
+        pTab.className = activeClass;
+      } else if (tab === 'audit') {
+        aView.classList.remove('hidden');
+        aTab.className = activeClass;
+      } else if (tab === 'logs') {
+        if (lView) lView.classList.remove('hidden');
+        if (lTab) lTab.className = activeClass;
+      }
+    }
+
+    // 一键复制头条带图富文本
+    async function copyRichText() {
+      const articleEl = document.getElementById('articleBody');
+      const title = document.getElementById('currentArticleTitle').innerText;
+      if (!articleEl || !currentRewrittenData.content) {
+        showToast("暂无可复制的正文内容");
+        return;
+      }
+
+      const isMicro = currentContentType === "micro_headline";
+      const copyPrefix = isMicro ? "" : `${title}\n\n`;
+      const copyHtml = `${isMicro ? "" : `<h1>${title}</h1>`}${articleEl.innerHTML}`;
+      try {
+        const blobHtml = new Blob([copyHtml], { type: "text/html" });
+        const blobText = new Blob([copyPrefix + currentRewrittenData.content], { type: "text/plain" });
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            "text/html": blobHtml,
+            "text/plain": blobText
+          })
+        ]);
+        showToast(isMicro ? "已复制微头条正文" : "已复制文章富文本，可粘贴到今日头条后台");
+      } catch (e) {
+        // 兜底回退纯文本
+        navigator.clipboard.writeText(copyPrefix + currentRewrittenData.content);
+        showToast("已复制纯文本至剪贴板");
+      }
+    }
+
+    function exportMarkdown() {
+      if (!currentRewrittenData.content) {
+        showToast("暂无可导出的正文内容");
+        return;
+      }
+      const title = currentRewrittenData.selectedTitle || "toutiao_article";
+      const blob = new Blob([`# ${title}\n\n${currentRewrittenData.content}`], { type: "text/markdown;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${title}.md`;
+      a.click();
+      showToast("已导出 Markdown 文件");
+    }
+
+    function openSettingsModal() {
+      const modal = document.getElementById('settingsModal');
+      modal.classList.remove('hidden');
+      modal.style.display = 'flex';
+    }
+
+    function closeSettingsModal() {
+      const modal = document.getElementById('settingsModal');
+      modal.classList.add('hidden');
+      modal.style.display = 'none';
+    }
+
+    // ==========================================
+    // 今日热榜 (TopHub) 多平台聚合雷达与工作流
+    // ==========================================
+    let allHotspotItems = [];
+    let allPlatforms = [];
+    let currentHotspotPlatform = 'all';
+    let currentHotspotFilter = 'all';
+    let currentHotspotKeyword = '';
+    let onlyArticlesMode = true; // 严格长图文文章模式开关
+
+    function toggleOnlyArticles(checked) {
+      onlyArticlesMode = checked;
+      fetchHotspots(false);
+      showToast(checked ? "📄 已开启仅长图文文章模式 (已自动过滤视频)" : "🌐 已切换为全网综合模式 (包含视频)");
+    }
+
+    // 左栏双 Tab 切换 (🔥今日热点榜 vs ✍️文章转写)
+    function switchLeftTab(tab) {
+      const hTab = document.getElementById('leftTabHotspot');
+      const rTab = document.getElementById('leftTabRewrite');
+      const hView = document.getElementById('leftViewHotspot');
+      const rView = document.getElementById('leftViewRewrite');
+
+      if (!hTab || !rTab || !hView || !rView) return;
+
+      if (tab === 'hotspot') {
+        hView.classList.remove('hidden');
+        rView.classList.add('hidden');
+        hTab.className = 'flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer bg-[var(--content)] text-red-600 shadow-xs border border-[var(--border)]';
+        rTab.className = 'flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer text-[var(--muted-foreground)] hover:text-[var(--foreground)]';
+      } else {
+        hView.classList.add('hidden');
+        rView.classList.remove('hidden');
+        rTab.className = 'flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer bg-[var(--content)] text-red-600 shadow-xs border border-[var(--border)]';
+        hTab.className = 'flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer text-[var(--muted-foreground)] hover:text-[var(--foreground)]';
+      }
+    }
+
+    async function fetchHotspots(forceRefresh = false) {
+      const container = document.getElementById('hotspotListContainer');
+      const badge = document.getElementById('hotspotCountBadge');
+      const tabCount = document.getElementById('leftTabHotspotCount');
+      const refBtn = document.getElementById('refreshHotspotBtn');
+
+      if (forceRefresh) {
+        resetHotspotSearchInput();
+        if (refBtn) refBtn.classList.add('animate-spin');
+        container.innerHTML = `<div class="py-8 text-center text-xs text-[var(--muted-foreground)]"><span class="inline-block animate-spin mr-1">⚡</span> 正在同步全网多平台 (头条/知乎/微信/36氪等) 最新真实图文热榜...</div>`;
+      }
+
+      try {
+        const endpoint = forceRefresh ? `${API_BASE}/api/hotspots/refresh` : `${API_BASE}/api/hotspots?only_articles=${onlyArticlesMode}`;
+        const method = forceRefresh ? 'POST' : 'GET';
+        const res = await fetch(endpoint, { method });
+        const data = await res.json();
+        if (data.success && data.items) {
+          allHotspotItems = data.items;
+          if (onlyArticlesMode) {
+            allHotspotItems = allHotspotItems.filter(i => !i.is_video);
+          }
+          allPlatforms = data.platforms || [];
+          if (badge) badge.innerText = onlyArticlesMode ? `图文 ${allHotspotItems.length} 篇` : `全网 ${data.total} 条`;
+          if (tabCount) tabCount.innerText = `${allHotspotItems.length}篇`;
+          renderPlatformTabs(allPlatforms);
+          renderFilteredHotspots();
+          if (forceRefresh) showToast("🔥 已成功聚合全网各大平台最新真实图文热榜！");
+        } else {
+          container.innerHTML = `<div class="py-6 text-center text-xs text-red-500">获取热点失败: ${data.error || '接口异常'}</div>`;
+        }
+      } catch (e) {
+        container.innerHTML = `<div class="py-6 text-center text-xs text-[var(--muted-foreground)]">暂无法连接热点服务，可点击重试</div>`;
+      } finally {
+        if (refBtn) refBtn.classList.remove('animate-spin');
+      }
+    }
+
+    let currentHotspotView = 'stream'; // 'stream' | 'board'
+
+    function switchHotspotView(view) {
+      currentHotspotView = view;
+      const sBtn = document.getElementById('viewBtnStream');
+      const bBtn = document.getElementById('viewBtnBoard');
+      const pContainer = document.getElementById('hotspotPlatformContainer');
+      const fArea = document.getElementById('hotspotFilterArea');
+
+      if (view === 'board') {
+        sBtn.className = 'px-2 py-0.5 rounded font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-all cursor-pointer';
+        bBtn.className = 'px-2 py-0.5 rounded font-bold bg-[var(--card)] text-red-600 shadow-2xs transition-all cursor-pointer';
+        if (pContainer) pContainer.classList.add('hidden');
+        if (fArea) fArea.classList.add('hidden');
+        renderTopHubBoard();
+      } else {
+        sBtn.className = 'px-2 py-0.5 rounded font-bold bg-[var(--card)] text-red-600 shadow-2xs transition-all cursor-pointer';
+        bBtn.className = 'px-2 py-0.5 rounded font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-all cursor-pointer';
+        if (pContainer) pContainer.classList.remove('hidden');
+        if (fArea) fArea.classList.remove('hidden');
+        renderFilteredHotspots();
+      }
+    }
+
+    function renderPlatformTabs(platforms) {
+      const container = document.getElementById('hotspotPlatformContainer');
+      if (!container || !platforms || platforms.length === 0) return;
+      container.innerHTML = '';
+      platforms.forEach(p => {
+        const btn = document.createElement('button');
+        const isActive = p.id === currentHotspotPlatform;
+        btn.id = `platform_${p.id}`;
+        btn.className = isActive
+          ? 'px-2 py-1 rounded-lg text-[10px] font-bold bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 shadow-2xs flex items-center gap-1 cursor-pointer transition-all'
+          : 'px-2 py-1 rounded-lg text-[10px] font-medium bg-[var(--content)] border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:border-red-300 flex items-center gap-1 cursor-pointer transition-all';
+        btn.innerHTML = `<span>${p.icon}</span> <span>${p.name}</span> <span class="text-[9px] opacity-65 font-bold">(${p.count})</span>`;
+        btn.onclick = () => selectPlatform(p.id);
+        container.appendChild(btn);
+      });
+    }
+
+    function selectPlatform(pId) {
+      currentHotspotPlatform = pId;
+      renderPlatformTabs(allPlatforms);
+      if (currentHotspotView === 'board') {
+        switchHotspotView('stream');
+      } else {
+        renderFilteredHotspots();
+      }
+    }
+
+    function renderTopHubBoard() {
+      const container = document.getElementById('hotspotListContainer');
+      if (!container) return;
+      container.innerHTML = '';
+
+      let platformOrder = [
+        { id: "toutiao", name: "今日头条", icon: "🔴", color: "border-red-500/30" },
+        { id: "weixin", name: "微信热门", icon: "🟢", color: "border-emerald-500/30" },
+        { id: "zhihu", name: "知乎热榜", icon: "🔵", color: "border-blue-500/30" },
+        { id: "36kr", name: "36氪热文", icon: "⚡", color: "border-indigo-500/30" },
+        { id: "huxiu", name: "虎嗅精选", icon: "🐯", color: "border-orange-500/30" },
+        { id: "qqnews", name: "腾讯新闻", icon: "🐧", color: "border-sky-500/30" },
+        { id: "baidu", name: "百度热搜", icon: "🔍", color: "border-cyan-500/30" },
+        { id: "weibo", name: "微博热搜", icon: "🟡", color: "border-amber-500/30" }
+      ];
+      if (!onlyArticlesMode) {
+        platformOrder.push(
+          { id: "bilibili", name: "B站热门", icon: "📺", color: "border-pink-500/30" },
+          { id: "douyin", name: "抖音热榜", icon: "🎵", color: "border-purple-500/30" }
+        );
+      }
+
+      const boardWrapper = document.createElement('div');
+      boardWrapper.className = 'space-y-3';
+
+      platformOrder.forEach(p => {
+        const pItems = allHotspotItems.filter(i => i.platform === p.id).slice(0, 5);
+        if (pItems.length === 0) return;
+
+        const card = document.createElement('div');
+        card.className = `rounded-xl border ${p.color} bg-[var(--card)] p-3 shadow-2xs space-y-2`;
+
+        let listHtml = '';
+        pItems.forEach((item, idx) => {
+          const rank = idx + 1;
+          const rankColor = rank <= 3 ? 'text-red-600 font-black' : 'text-[var(--muted-foreground)] font-bold';
+          const safeUrl = item.article_url.replace(/'/g, "\\'");
+
+          listHtml += `
+            <div class="flex items-center justify-between gap-2 py-1.5 border-b border-[var(--border)]/40 last:border-0 group">
+              <div class="flex items-start gap-1.5 min-w-0 flex-1">
+                <span class="text-[11px] ${rankColor} w-4 shrink-0 text-center leading-normal">#${rank}</span>
+                <span onclick="importAndRewrite('${safeUrl}', '${encodeURIComponent(item.title)}', false)" class="text-xs text-[var(--foreground)] group-hover:text-red-600 line-clamp-1 cursor-pointer transition-colors leading-normal" title="${item.title}">
+                  ${item.title}
+                </span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${item.hot_value ? `<span class="text-[9px] text-red-500/90 font-medium">🔥 ${item.hot_value}</span>` : ''}
+                <button onclick="importAndRewrite('${safeUrl}', '${encodeURIComponent(item.title)}', false)" class="px-1.5 py-0.5 rounded bg-red-500/10 hover:bg-red-500/20 text-red-600 font-bold text-[9px] cursor-pointer transition-colors" title="一键导入转写">
+                  ⚡ 导入
+                </button>
+              </div>
+            </div>
+          `;
+        });
+
+        const totalPlatformCount = allHotspotItems.filter(i => i.platform === p.id).length;
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between pb-1.5 border-b border-[var(--border)]/70">
+            <div class="flex items-center gap-1.5 font-bold text-xs">
+              <span>${p.icon}</span>
+              <span>${p.name}</span>
+              <span class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-[var(--content)] text-[var(--muted-foreground)]">${totalPlatformCount}条</span>
+            </div>
+            <button onclick="currentHotspotPlatform='${p.id}'; switchHotspotView('stream');" class="text-[10px] text-blue-500 hover:text-blue-600 hover:underline flex items-center gap-0.5 cursor-pointer font-medium">
+              <span>查看全部 &rarr;</span>
+            </button>
+          </div>
+          <div class="space-y-0.5">
+            ${listHtml}
+          </div>
+        `;
+
+        boardWrapper.appendChild(card);
+      });
+
+      container.appendChild(boardWrapper);
+    }
+
+    function filterItemsByCategory(items, cat) {
+      if (cat === 'all') return items;
+      if (cat === 'official') return items.filter(i => i.is_official);
+      if (cat === 'viral') return items.filter(i => (!i.is_official && (i.comments_count >= 12 || i.badge_type === 'viral' || i.rank <= 3)));
+      if (cat === 'tech_finance') return items.filter(i => ['news_tech', 'news_finance'].includes(i.category) || ['36kr', 'huxiu'].includes(i.platform));
+      if (cat === 'entertainment_life') return items.filter(i => ['news_entertainment', 'health', 'life'].includes(i.category) || ['bilibili', 'douyin'].includes(i.platform));
+      return items;
+    }
+
+    function filterHotspots(cat, btn) {
+      currentHotspotFilter = cat;
+      document.querySelectorAll('.hotspot-tab').forEach(b => {
+        b.className = 'hotspot-tab px-2.5 py-1 rounded-full bg-[var(--content)] border border-[var(--border)] text-[var(--muted-foreground)] font-medium shrink-0 cursor-pointer';
+      });
+      if (btn) {
+        btn.className = 'hotspot-tab px-2.5 py-1 rounded-full bg-red-600 text-white font-medium shrink-0 cursor-pointer';
+      }
+      renderFilteredHotspots();
+    }
+
+    function handleHotspotSearch(kw) {
+      currentHotspotKeyword = (kw || '').trim();
+      const clearBtn = document.getElementById('clearSearchBtn');
+      if (clearBtn) {
+        if (currentHotspotKeyword) {
+          clearBtn.classList.remove('hidden');
+        } else {
+          clearBtn.classList.add('hidden');
+        }
+      }
+      renderFilteredHotspots();
+    }
+
+    function clearHotspotSearch() {
+      const input = document.getElementById('hotspotSearchInput');
+      if (input) input.value = '';
+      currentHotspotKeyword = '';
+      const clearBtn = document.getElementById('clearSearchBtn');
+      if (clearBtn) clearBtn.classList.add('hidden');
+      renderFilteredHotspots();
+    }
+
+    function renderFilteredHotspots() {
+      let items = allHotspotItems;
+      if (currentHotspotPlatform !== 'all') {
+        items = items.filter(i => i.platform === currentHotspotPlatform);
+      }
+      items = filterItemsByCategory(items, currentHotspotFilter);
+
+      const kw = currentHotspotKeyword.toLowerCase();
+      if (kw) {
+        items = items.filter(i => 
+          (i.title && i.title.toLowerCase().includes(kw)) ||
+          (i.source && i.source.toLowerCase().includes(kw)) ||
+          (i.platform_name && i.platform_name.toLowerCase().includes(kw)) ||
+          (i.abstract && i.abstract.toLowerCase().includes(kw))
+        );
+      }
+      renderHotspotList(items);
+    }
+
+    function renderHotspotList(items) {
+      const container = document.getElementById('hotspotListContainer');
+      const kw = currentHotspotKeyword;
+      if (!items || items.length === 0) {
+        if (kw) {
+          container.innerHTML = `
+            <div class="py-8 text-center space-y-3 px-4">
+              <div class="text-xs text-[var(--muted-foreground)]">未找到与关键词 “<span class="text-red-500 font-bold">${kw}</span>” 相关的热点文章</div>
+              <button onclick="clearHotspotSearch()" class="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-xs cursor-pointer transition-all">
+                清空搜索词，查看全部 ${allHotspotItems.length} 篇热文
+              </button>
+            </div>
+          `;
+        } else {
+          container.innerHTML = `<div class="py-6 text-center text-xs text-[var(--muted-foreground)]">该分类/平台暂无文章，可点击上方刷新按钮同步最新数据</div>`;
+        }
+        return;
+      }
+
+      container.innerHTML = '';
+      items.forEach((item, idx) => {
+        const div = document.createElement('div');
+        div.className = 'p-2.5 rounded-lg border border-[var(--border)] hover:border-red-400/60 bg-[var(--card)] hover:bg-[var(--content)] transition-all space-y-1.5 group';
+
+        const rankNum = item.rank || (idx + 1);
+        const rankBadge = rankNum <= 3 
+          ? `<span class="rank-top-badge" style="background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%) !important; color: #ffffff !important;">#${rankNum} TOP</span>`
+          : `<span class="rank-normal-badge">#${rankNum}</span>`;
+
+        const isVideo = Boolean(item.is_video || (item.article_url || '').includes('/trending/'));
+
+        const platformBadge = `<span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-neutral-100 dark:bg-neutral-800 text-[var(--foreground)] border border-[var(--border)]">${item.platform_icon || '🌐'} ${item.platform_name || '综合'}</span>`;
+
+        let typeBadge = '';
+        if (item.is_official) {
+          typeBadge = `<span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-blue-500/10 text-blue-600 border border-blue-500/20">🏛️ 权威</span>`;
+        } else if (item.comments_count > 20 || item.badge_type === 'viral') {
+          typeBadge = `<span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-500/10 text-amber-600 border border-amber-500/20">💬 高热议</span>`;
+        }
+
+        const formatBadge = isVideo 
+          ? `<span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-purple-500/10 text-purple-600 border border-purple-500/20">🎬 视频事件</span>`
+          : `<span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">📄 纯图文文章</span>`;
+
+        const safeTitle = item.title.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+        const safeUrl = item.article_url.replace(/'/g, "\\'");
+
+        div.innerHTML = `
+          <div class="flex items-start justify-between gap-1.5">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              ${rankBadge}
+              ${platformBadge}
+              ${formatBadge}
+              ${typeBadge}
+              <span class="text-[10px] text-[var(--muted-foreground)] font-medium truncate max-w-[120px]">${item.source}</span>
+            </div>
+            <div class="flex items-center gap-1 text-[10px] font-bold text-red-500 shrink-0">
+              ${item.hot_value ? `<span>🔥 ${item.hot_value}</span>` : ''}
+              ${item.comments_count > 0 && item.platform === 'toutiao' ? `<span class="text-neutral-500 font-normal">· 💬 ${item.comments_count}评</span>` : ''}
+            </div>
+          </div>
+
+          <h4 onclick="importAndRewrite('${safeUrl}', '${encodeURIComponent(item.title)}', false)" class="text-xs font-bold leading-snug text-[var(--foreground)] line-clamp-2 group-hover:text-red-600 transition-colors cursor-pointer" title="${item.title}">
+            ${item.title}
+          </h4>
+
+          ${item.abstract ? `
+          <p class="text-[10px] text-[var(--muted-foreground)] line-clamp-2 leading-normal">
+            ${item.abstract}
+          </p>
+          ` : ''}
+
+          <div class="flex items-center justify-between text-[10px] pt-1 border-t border-[var(--border)]/40">
+            <span class="text-[9px] text-[var(--muted-foreground)] font-medium">${item.read_count_est || item.platform_name}</span>
+            <div class="flex items-center gap-1.5">
+              <a href="${item.article_url}" target="_blank" class="text-[var(--muted-foreground)] hover:text-red-500 hover:underline">
+                ${isVideo ? '🎬 现场' : '原文'}
+              </a>
+              <button onclick="importAndRewrite('${safeUrl}', '${encodeURIComponent(item.title)}', false)" class="px-2 py-0.5 rounded bg-blue-500/10 hover:bg-blue-500/20 text-blue-600 font-bold text-[10px] cursor-pointer transition-colors" title="${isVideo ? '提取该热点视频/事件的 5W1H 事实底稿' : '抓取图文正文'}">
+                ${isVideo ? '✨ 提取底稿' : '⚡ 一键导入'}
+              </button>
+              <button onclick="importAndRewrite('${safeUrl}', '${encodeURIComponent(item.title)}', true)" class="px-2.5 py-0.5 rounded bg-red-600 hover:bg-red-700 text-white font-bold text-[10px] cursor-pointer shadow-xs transition-colors">
+                ${isVideo ? '🚀 基于热点成文' : '🚀 直接转写'}
+              </button>
+            </div>
+          </div>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    // 核心工作流联动：一键从热点导入并推进到转写全链路
+    async function importAndRewrite(articleUrl, encodedTitle, autoTransform = false) {
+      const decodedTitle = decodeURIComponent(encodedTitle);
+      const isTrending = articleUrl.includes('/trending/');
+
+      // 1. 自动切换到“文章转写”标签页
+      switchLeftTab('rewrite');
+
+      // 2. 填充 URL 并进入解析
+      document.getElementById('articleUrl').value = articleUrl;
+      switchInputMode('url');
+      if (isTrending) {
+        showToast(`正在从头条热榜萃取【${decodedTitle}】事实底稿...`);
+      } else {
+        showToast(`正在从头条热榜抓取【${decodedTitle}】...`);
+      }
+
+      // 自动触发文章解析
+      await handleParse();
+
+      // 标记转写 Tab 状态
+      const rBadge = document.getElementById('leftTabRewriteBadge');
+      if (rBadge) {
+        rBadge.classList.remove('hidden');
+        rBadge.innerText = '已导入';
+      }
+
+      // 如果勾选了直接转写，且正文解析成功，自动无缝启动深度转写
+      if (autoTransform) {
+        if (currentParsedData && currentParsedData.content) {
+          showToast(`抓取成功！正在启动 AI 深度转写与 90 分门禁质检...`);
+          await handleStartTransform();
+        } else {
+          showToast("正文抓取未完成，请检查链接或手动点击转写");
+        }
+      } else {
+        showToast(`已成功载入【${decodedTitle}】！已智能识别信源模式，点击下方“开始转写”即可！`);
+      }
+    }
+
+    function toggleHotspotPanel() {
+      const area = document.getElementById('hotspotContentArea');
+      const btn = document.getElementById('hotspotCollapseBtn');
+      if (area.classList.contains('hidden')) {
+        area.classList.remove('hidden');
+        btn.innerText = '▼';
+      } else {
+        area.classList.add('hidden');
+        btn.innerText = '▶';
+      }
+    }
+
+    // 定时推送配置模态框管理
+    async function openHotspotPushModal() {
+      const modal = document.getElementById('hotspotPushModal');
+      modal.classList.remove('hidden');
+      modal.style.display = 'flex';
+
+      try {
+        const res = await fetch(`${API_BASE}/api/hotspots/config`);
+        const cfg = await res.json();
+        document.getElementById('pushEnabledToggle').checked = Boolean(cfg.enabled);
+        document.getElementById('pushDailyTime').value = cfg.daily_time || '08:30';
+        document.getElementById('pushMinComments').value = cfg.min_comments || 10;
+        document.getElementById('pushWebhookToggle').checked = Boolean(cfg.auto_push_webhook);
+        document.getElementById('pushWebhookUrl').value = cfg.webhook_url || '';
+
+        // 读取最新推送日志
+        const logsRes = await fetch(`${API_BASE}/api/hotspots/push-logs`);
+        const logs = await logsRes.json();
+        const briefBox = document.getElementById('latestPushBriefBox');
+        if (logs && logs.length > 0) {
+          const webhookStatus = logs[0].webhook_status === 'failed'
+            ? `Webhook 发送失败：${logs[0].webhook_error || '请检查配置'}`
+            : logs[0].webhook_status === 'sent' ? 'Webhook 已发送' : '';
+          briefBox.innerText = `${webhookStatus ? `${webhookStatus}\n\n` : ''}${logs[0].summary || logs[0].brief || '暂无推送记录'}`;
+        }
+      } catch (e) {
+        console.error("Load push config error", e);
+      }
+    }
+
+    function closeHotspotPushModal() {
+      const modal = document.getElementById('hotspotPushModal');
+      modal.classList.add('hidden');
+      modal.style.display = 'none';
+    }
+
+    async function saveHotspotPushConfig() {
+      const payload = {
+        enabled: document.getElementById('pushEnabledToggle').checked,
+        daily_time: document.getElementById('pushDailyTime').value.trim() || '08:30',
+        min_comments: parseInt(document.getElementById('pushMinComments').value) || 10,
+        auto_push_webhook: document.getElementById('pushWebhookToggle').checked,
+        webhook_url: document.getElementById('pushWebhookUrl').value.trim()
+      };
+
+      try {
+        const res = await fetch(`${API_BASE}/api/hotspots/config`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const saved = await res.json();
+        const timeText = `${saved.daily_time} 定时推送`;
+        document.getElementById('hotspotScheduleTag').innerText = timeText;
+        document.getElementById('headerPushScheduleLabel').innerText = `⏰ 每日推送 (${saved.daily_time})`;
+
+        // 申请桌面通知权限
+        if ("Notification" in window && Notification.permission !== "granted") {
+          Notification.requestPermission();
+        }
+
+        showToast("✅ 定时推送策略已成功保存！");
+        closeHotspotPushModal();
+      } catch (e) {
+        showToast("保存失败：" + e.message);
+      }
+    }
+
+    async function testHotspotPushNow() {
+      const btn = document.getElementById('pushNowBtn');
+      const oldText = btn.innerHTML;
+      btn.innerHTML = '<span>⚡ 正在汇聚生成中...</span>';
+      btn.disabled = true;
+
+      try {
+        const res = await fetch(`${API_BASE}/api/hotspots/push-now`, { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+          document.getElementById('latestPushBriefBox').innerText = data.brief;
+          if (data.webhook_status === 'failed') {
+            showToast(`早报已生成，但 Webhook 发送失败：${data.webhook_error || '请检查配置'}`);
+          } else {
+            showToast(`🎉 今日热点早报已生成！共精选 ${data.item_count} 条高潜爆款${data.webhook_status === 'sent' ? '，已发送到协作群' : ''}`);
+          }
+
+          // 浏览器桌面通知触发
+          if ("Notification" in window && Notification.permission === "granted") {
+            new Notification("今日头条爆款热点早报", {
+              body: `已为您筛选 ${data.item_count} 条高讨论高阅读选题素材，点击进入转写`,
+              icon: "/favicon.ico"
+            });
+          }
+        } else {
+          showToast("推送失败：" + (data.error || '未知错误'));
+        }
+      } catch (e) {
+        showToast("推送请求异常：" + e.message);
+      } finally {
+        btn.innerHTML = oldText;
+        btn.disabled = false;
+      }
+    }
+
+    function resetHotspotSearchInput() {
+      const input = document.getElementById('hotspotSearchInput');
+      if (input) input.value = '';
+      currentHotspotKeyword = '';
+      const clearBtn = document.getElementById('clearSearchBtn');
+      if (clearBtn) clearBtn.classList.add('hidden');
+    }
+
+    // 页面启动/刷新时初始化热点数据与防浏览器历史表单回填
+    window.addEventListener("DOMContentLoaded", async () => {
+      // 页面载入时强制清空搜索框，彻底杜绝浏览器 F5 刷新时自动回填残留按键拼音
+      resetHotspotSearchInput();
+
+      // 开启横向胶囊栏平滑滚轮滑动支持
+      ['hotspotPlatformContainer', 'hotspotCategoryContainer', 'titleList'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('wheel', (e) => {
+          if (e.deltaY !== 0) {
+            e.preventDefault();
+            el.scrollLeft += e.deltaY * 0.9;
+          }
+        }, { passive: false });
+      });
+
+      // 延时加载热点，不阻塞首屏主配置渲染
+      setTimeout(() => {
+        resetHotspotSearchInput();
+        fetchHotspots(false);
+      }, 300);
+    });
+
+    // 应对浏览器页面往返缓存 (bfcache) 或强制重新激活时的回填
+    window.addEventListener("pageshow", (event) => {
+      if (!event.persisted) return;
+      // Clear browser-restored form values and refresh the cached list view.
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        resetHotspotSearchInput();
+        renderFilteredHotspots();
+      }));
+    });
+
+  </script>
+</body>
+</html>
