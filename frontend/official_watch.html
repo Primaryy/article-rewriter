@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>官网文章转写</title>
+  <style>
+    :root{font-family:system-ui,"Microsoft YaHei",sans-serif;color:#202522;background:#f4f6f5;scroll-behavior:smooth;overflow-y:auto}*{box-sizing:border-box}body{margin:0;min-height:100vh;overflow-y:auto}header{background:#fff;border-bottom:1px solid #dce3df;padding:14px 22px;display:flex;justify-content:space-between;align-items:center;gap:16px}h1{font-size:18px;margin:0}main{max-width:1100px;margin:24px auto;padding:0 18px}.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 0;border-bottom:1px solid #dce3df}.toolbar input,.toolbar select,.queue-tools select{height:36px;border:1px solid #cbd5d0;border-radius:5px;padding:0 10px;background:#fff}.toolbar input{min-width:190px;flex:1}.toolbar .feed{flex:2;min-width:280px}button{height:36px;border:1px solid #cbd5d0;background:#fff;border-radius:5px;padding:0 12px;cursor:pointer;color:#26312a}button:disabled{cursor:wait;opacity:.65}button.primary{background:#16734a;border-color:#16734a;color:white}button.danger{color:#b42318}.layout{display:grid;grid-template-columns:320px minmax(0,1fr);gap:28px;margin-top:20px}h2{font-size:14px;margin:0 0 12px}.sources,.items{border-top:1px solid #dce3df}.source,.item{padding:12px 0;border-bottom:1px solid #dce3df}.source{display:flex;justify-content:space-between;gap:8px;font-size:13px}.source small,.muted{color:#6b7770;font-size:12px}.item h3{font-size:15px;margin:0 0 7px}.item p{font-size:13px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}.item a{font-size:12px;color:#2168a5}.item-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.queue-tools{display:flex;align-items:center;gap:8px}.queue-tools select{height:32px;max-width:140px}.status{font-size:11px;color:#6b7770}.status.pending_review{color:#16734a;font-weight:700}.status.error{color:#b42318}.empty{padding:24px 0;color:#6b7770;font-size:13px}#message{font-size:12px;color:#16734a;min-height:20px}#backToTop{position:fixed;right:20px;bottom:20px;z-index:10;height:40px;border:0;border-radius:4px;background:#16734a;color:#fff;font-weight:700;box-shadow:0 2px 8px #0002;opacity:0;pointer-events:none;transform:translateY(6px);transition:opacity .15s ease,transform .15s ease}#backToTop.visible{opacity:1;pointer-events:auto;transform:translateY(0)}#backToTop:focus-visible{outline:3px solid #75b798;outline-offset:2px}@media(max-width:760px){.layout{grid-template-columns:1fr;gap:24px}header{padding:12px 16px}main{margin:16px auto}.toolbar input,.toolbar .feed{min-width:100%}.item-head{align-items:flex-start;flex-wrap:wrap}.queue-tools{margin-left:auto}#backToTop{right:14px;bottom:14px}}
+  </style>
+  <style>
+    :root{--background:#f4f6f5;--foreground:#202923;--muted-foreground:#65736b;--card:#fff;--content:#f8faf9;--border:#e1e7e3;--accent:#177a58;--accent-hover:#116747;--accent-soft:#e9f4ef;color-scheme:light}
+    @media(prefers-color-scheme:dark){:root{--background:#141916;--foreground:#e8eeea;--muted-foreground:#a1ada5;--card:#1b221e;--content:#171e1a;--border:#303a34;--accent:#63b68f;--accent-hover:#79c69f;--accent-soft:#20372c;color-scheme:dark}}
+    body{font-family:Inter,"Segoe UI","Microsoft YaHei",sans-serif;background:var(--background);color:var(--foreground);line-height:1.5}
+    header{position:sticky;top:0;z-index:5;background:var(--card);padding:12px max(18px,calc((100vw - 1100px)/2 + 18px));box-shadow:none}
+    header a{color:var(--accent)!important;text-decoration:none;font-weight:600}
+    main{max-width:1100px;margin:20px auto;padding:0 18px}
+    .muted{color:var(--muted-foreground)}
+    .toolbar{gap:8px;padding:12px 0;border-color:var(--border)}
+    .toolbar input,.toolbar select,.queue-tools select{color:var(--foreground);background:var(--card);border-color:var(--border);border-radius:6px;min-height:36px}
+    .toolbar input:focus,.toolbar select:focus,.queue-tools select:focus{outline:2px solid var(--accent);outline-offset:1px}
+    button{border-color:var(--border);background:var(--card);color:var(--foreground);border-radius:6px;font-weight:600;transition:background-color .14s ease,border-color .14s ease,color .14s ease}
+    button:hover{border-color:var(--accent);color:var(--accent)}
+    button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+    button.primary:hover{background:var(--accent-hover);color:#fff}
+    .danger{color:#b44b42!important}
+    .layout{gap:32px;margin-top:22px}
+    h1{font-size:17px;font-weight:700}
+    h2{font-size:13px;font-weight:700;margin-bottom:10px}
+    .sources,.items{border-color:var(--border)}
+    .source,.item{border-color:var(--border);padding:14px 0}
+    .item h3{font-size:15px;line-height:1.45}
+    .item p{font-size:13px;line-height:1.7}
+    .item a{color:var(--accent);font-weight:600;text-decoration:none}
+    .queue-actions{display:flex;align-items:center;gap:10px;flex-shrink:0}
+    .copy-draft{height:30px;padding:0 10px;border-color:var(--accent);color:var(--accent);font-size:12px}
+    .copy-draft:hover{background:var(--accent-soft);color:var(--accent)}
+    .status.pending_review{color:var(--accent)}
+    .status.error{color:#b44b42}
+    #message{padding:4px 0;color:var(--accent);line-height:1.5}
+    .empty{color:var(--muted-foreground)}
+    #backToTop{background:var(--accent)}
+    @media(max-width:760px){header{padding:12px 16px}.layout{gap:22px}.toolbar{gap:8px}}
+  </style>
+</head>
+<body>
+  <header><h1>官网文章转写</h1><a href="/" style="color:#2168a5;font-size:13px">返回工作台</a></header>
+  <button id="backToTop" type="button" aria-label="回到顶部" title="回到顶部">回到顶部 ↑</button>
+  <main>
+    <p class="muted">系统每 30 分钟读取 TopHub 各平台前五名热榜，每两小时扫描新华网、光明网和人民网近期官方新闻列表；匹配同一事件并确认官网原文后自动转写，稿件保存在待审核列表，不会自动发布。</p>
+    <form class="toolbar" id="sourceForm"><input id="sourceName" placeholder="来源名称，如新华社" required><input id="feedUrl" class="feed" type="url" placeholder="HTTPS RSS / Atom 订阅地址" required><select id="contentType" aria-label="转写类型"><option value="article">文章</option><option value="micro_headline">微头条</option></select><button class="primary" type="submit">添加订阅</button><button type="button" id="discoverButton">自动发现官网</button><button type="button" id="scanButton">立即检查</button></form>
+    <div id="message" role="status"></div>
+    <div class="layout"><section><h2>订阅来源</h2><div class="sources" id="sources"></div></section><section><div class="item-head"><h2>文章队列</h2><div class="queue-tools"><select id="contentFilter" aria-label="筛选内容类型"><option value="all">全部类型</option><option value="article">文章</option><option value="micro_headline">微头条</option></select><button id="reloadButton" type="button">刷新列表</button></div></div><div class="items" id="items"></div></section></div>
+  </main>
+  <script>
+    const request=async(path,options={})=>{const response=await fetch(path,{headers:{'Content-Type':'application/json'},...options});const data=await response.json();if(!response.ok)throw new Error(data.detail||'请求失败');return data;};
+    const esc=value=>String(value||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const say=text=>{document.getElementById('message').textContent=text;};
+    let cachedQueueItems = [];
+    async function load(){const [sources,items,status]=await Promise.all([request('/api/official-watch/sources'),request('/api/official-watch/items'),request('/api/official-watch/status')]);const last=status.last_result;cachedQueueItems=items.items;document.getElementById('message').textContent=last?`最近检查 ${new Date(status.last_scan).toLocaleString()}：TopHub ${last.hot_topics||0} 条高热，官网文章 ${last.official_articles||0} 篇，匹配 ${last.matched||0} 篇，自动转写 ${last.rewritten||0} 篇${last.errors?.length?`；异常 ${last.errors.length} 项`:''}`:'等待首次 TopHub / 官网扫描';const managed=(status.automated_sources||[]).map(s=>`<div class="source"><div><strong>${esc(s.name)} · 自动监控</strong><br><small>${esc(s.source_url)}</small></div></div>`);const custom=sources.sources.map(s=>`<div class="source"><div><strong>${esc(s.name)} · RSS</strong><br><small>${esc(s.feed_url)}</small></div><button class="danger" data-delete="${esc(s.id)}">删除</button></div>`);document.getElementById('sources').innerHTML=[...managed,...custom].join('')||'<div class="empty">暂无官网来源</div>';renderQueueItems(items.items);}
+    function renderQueueItems(items){const filter=document.getElementById('contentFilter').value;const visibleItems=items.filter(i=>filter==='all'||(i.content_type||'article')===filter);document.getElementById('items').innerHTML=visibleItems.length?visibleItems.map(i=>`<article class="item"><div class="item-head"><h3>${esc(i.title||i.source_title)}</h3><div class="queue-actions"><span class="status ${esc(i.status)}">${i.status==='pending_review'?'待审核':i.status==='processing'?'转写中':i.status==='error'?'转写失败':'待确认'}</span>${i.status==='pending_review'&&i.content?`${i.content_type==='article'?`<button class="copy-draft" data-copy="${esc(i.id)}" data-copy-part="title">复制标题</button>`:''}<button class="copy-draft" data-copy="${esc(i.id)}" data-copy-part="body">复制正文</button>`:''}</div></div><div class="muted">${esc(i.source_name)} · ${esc(i.published_at||i.created_at)} · ${i.content_type==='micro_headline'?'微头条':'文章'}</div>${i.hot_topic?`<div class="muted">TopHub ${esc(i.hot_platform)} 第 ${esc(i.hot_rank)} 名 · ${esc(i.hot_value)} · ${esc(i.hot_topic)}</div>`:''}<a href="${esc(i.source_url)}" target="_blank" rel="noopener">查看原文</a>${i.status==='pending_rewrite'||i.status==='error'?`<p>${i.status==='error'?esc(i.error):'确认后抓取正文并发送到已配置的 AI 服务'}</p><button class="primary" data-rewrite="${esc(i.id)}">${i.status==='error'?'重试转写':'确认转写'}</button>`:`<p>${esc(i.content||'')}</p>`}</article>`).join(''):`<div class="empty">${items.length?'没有符合此类型的稿件':'暂无匹配的官网文章'}</div>`;}
+    // The publisher uses separate title and body fields, so copy them independently.
+    function formatDraftHtml(title,content,includeTitle=false){
+      const escapeHtml=value=>String(value||'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+      const inline=value=>escapeHtml(value).replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/`([^`]+)`/g,'<code>$1</code>');
+      const blocks=String(content||'').trim().split(/\n\s*\n/).filter(Boolean).map(block=>{
+        const text=block.trim();
+        if(/^>\s?/.test(text))return `<blockquote style="margin:18px 0 0;padding:10px 14px;border-left:3px solid #177a58;background:#f3f7f5;color:#52615a;line-height:1.75;">${inline(text.replace(/^>\s?/,''))}</blockquote>`;
+        if(/^#{1,3}\s+/.test(text))return `<h2 style="margin:24px 0 12px;font-size:18px;line-height:1.5;font-weight:700;">${inline(text.replace(/^#{1,3}\s+/,''))}</h2>`;
+        if(/^【[^】]+】$/.test(text))return `<h2 style="margin:24px 0 12px;font-size:17px;line-height:1.5;font-weight:700;">${inline(text)}</h2>`;
+        const lines=text.split('\n');
+        if(lines.every(line=>/^\s*[-*]\s+/.test(line)))return `<ul style="margin:0 0 18px;padding-left:1.5em;line-height:1.85;">${lines.map(line=>`<li style="margin:0 0 6px;">${inline(line.replace(/^\s*[-*]\s+/,''))}</li>`).join('')}</ul>`;
+        return `<p style="margin:0 0 18px;line-height:1.85;font-size:16px;">${lines.map(inline).join('<br>')}</p>`;
+      }).join('');
+      const titleBlock=includeTitle?`<p style="margin:0 0 22px;font-family:Arial,'Microsoft YaHei',sans-serif;font-size:22px;line-height:1.5;font-weight:700;color:#222b26;">${escapeHtml(title)}</p>`:'';
+      return `${titleBlock}<div style="font-family:Arial,'Microsoft YaHei',sans-serif;color:#222b26;">${blocks}</div>`;
+    }
+    function formatDraftText(title,content){return `${title}\n\n${String(content||'').replace(/^#{1,3}\s+/gm,'').replace(/^>\s?/gm,'').replace(/\*\*([^*]+)\*\*/g,'$1')}`;}
+    async function copyDraft(id,button,part){
+      const draft=cachedQueueItems.find(item=>item.id===id);if(!draft?.content)return;
+      const title=draft.title||draft.source_title;const isTitle=part==='title';
+      const html=isTitle?`<p style="margin:0;font-family:Arial,'Microsoft YaHei',sans-serif;font-size:18px;line-height:1.5;font-weight:700;">${esc(title)}</p>`:formatDraftHtml(title,draft.content,false);
+      const plain=isTitle?title:formatDraftText('',draft.content).trim();
+      try{
+        if(!navigator.clipboard?.write||!window.ClipboardItem)throw new Error('rich clipboard unavailable');
+        await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([plain],{type:'text/plain'})})]);
+      }catch{
+        const node=document.createElement('div');node.contentEditable='true';node.style.cssText='position:fixed;left:-9999px;top:0;';node.innerHTML=html;document.body.appendChild(node);
+        const selection=window.getSelection();const range=document.createRange();range.selectNodeContents(node);selection.removeAllRanges();selection.addRange(range);
+        const copied=document.execCommand('copy');selection.removeAllRanges();node.remove();if(!copied){say('复制失败，请选择正文后手动复制');return;}
+      }
+      const old=button.textContent;button.textContent='已复制';say(isTitle?'标题已复制，粘贴到发布标题框':'排版正文已复制，粘贴到发布正文框');setTimeout(()=>{if(button.isConnected)button.textContent=old;},1600);
+    }
+    document.getElementById('sourceForm').addEventListener('submit',async e=>{e.preventDefault();try{await request('/api/official-watch/sources',{method:'POST',body:JSON.stringify({name:document.getElementById('sourceName').value,feed_url:document.getElementById('feedUrl').value,content_type:document.getElementById('contentType').value})});e.target.reset();say('订阅已添加');await load();}catch(err){say(err.message);}});
+    document.getElementById('discoverButton').addEventListener('click',async e=>{e.target.disabled=true;e.target.textContent='检查中…';say('正在检查白名单官网是否公开 RSS / Atom 订阅');try{const r=await request('/api/official-watch/discover',{method:'POST'});say(`已检查 ${r.checked} 个官网，发现 ${r.found} 个可用订阅，新增 ${r.added.length} 个${r.errors.length?`，${r.errors.length} 个官网暂时无法访问`:''}`);await load();}catch(err){say(err.message);}finally{e.target.disabled=false;e.target.textContent='自动发现官网';}});
+    document.getElementById('scanButton').addEventListener('click',async e=>{e.target.disabled=true;try{const r=await request('/api/official-watch/scan',{method:'POST'});const h=r.hot_topics||{};const errors=[...(h.errors||[]),...((r.feeds?.errors||[]).map(x=>`${x.source}: ${x.error}`))];say(`检查完成：TopHub ${h.hot_topics||0} 条高热，官网文章 ${h.official_articles||0} 篇，匹配 ${h.matched||0} 篇，转写 ${h.rewritten||0} 篇${errors.length?`。异常：${errors.join('；')}`:''}`);await load();}catch(err){say(err.message);}finally{e.target.disabled=false;}});
+    document.getElementById('contentFilter').addEventListener('change',()=>load().catch(e=>say(e.message)));
+    document.getElementById('reloadButton').addEventListener('click',async e=>{const button=e.currentTarget;button.disabled=true;button.textContent='刷新中…';say('正在刷新文章队列');try{await load();say(`列表已刷新，共 ${document.querySelectorAll('#items > .item').length} 篇${document.getElementById('contentFilter').value==='all'?'':'（当前筛选结果）'}`);}catch(err){say(`刷新失败：${err.message}`);}finally{button.disabled=false;button.textContent='刷新列表';}});
+    document.getElementById('sources').addEventListener('click',async e=>{if(!e.target.dataset.delete)return;try{await request(`/api/official-watch/sources/${e.target.dataset.delete}`,{method:'DELETE'});await load();}catch(err){say(err.message);}});
+    document.getElementById('items').addEventListener('click',e=>{const button=e.target.closest('[data-copy]');if(button)copyDraft(button.dataset.copy,button,button.dataset.copyPart);});
+    document.getElementById('items').addEventListener('click',async e=>{const id=e.target.dataset.rewrite;if(!id)return;e.target.disabled=true;try{await request(`/api/official-watch/items/${id}/rewrite`,{method:'POST'});say('转写完成，已加入待审核稿');await load();}catch(err){say(err.message);e.target.disabled=false;}});
+    const backToTop=document.getElementById('backToTop');
+    const updateBackToTop=()=>backToTop.classList.toggle('visible',window.scrollY>240);
+    window.addEventListener('scroll',updateBackToTop,{passive:true});
+    backToTop.addEventListener('click',()=>window.scrollTo({top:0,behavior:'smooth'}));
+    updateBackToTop();
+    load().catch(e=>say(e.message));setInterval(()=>load().catch(()=>{}),30000);
+  </script>
+</body>
+</html>

@@ -22,8 +22,10 @@ from .services.rewriter import ArticleRewriter
 from .services.image_generator import AIImageSynthesizer
 from .services.auditor import ArticleAuditor
 from .services.hotspot import HotspotService
+from .services.official_watch import router as official_watch_router, service as official_watch_service
 
 app = FastAPI(title="智写头条 · AI文章转写与质检工作台", version="1.0.0")
+app.include_router(official_watch_router)
 
 # 跨域支持
 app.add_middleware(
@@ -47,6 +49,18 @@ FRONTEND_DIR.mkdir(parents=True, exist_ok=True)
 @app.on_event("startup")
 async def startup_event():
     asyncio.create_task(hotspot_scheduler_loop())
+    asyncio.create_task(official_watch_scheduler_loop())
+
+
+async def official_watch_scheduler_loop():
+    while True:
+        try:
+            await official_watch_service.run_hot_topics(hotspot_svc)
+            if official_watch_service.sources():
+                await official_watch_service.scan()
+        except Exception as e:
+            print(f"[OfficialWatch] 定时检查异常: {e}")
+        await asyncio.sleep(30 * 60)
 
 
 async def hotspot_scheduler_loop():
@@ -517,6 +531,14 @@ async def serve_favicon():
     if fav_file.exists():
         return FileResponse(fav_file, media_type="image/svg+xml")
     return {}
+
+
+@app.get("/official-watch")
+async def official_watch_page():
+    page = FRONTEND_DIR / "official_watch.html"
+    if page.exists():
+        return FileResponse(page, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
+    raise HTTPException(status_code=404, detail="页面不存在")
 
 
 @app.get("/")

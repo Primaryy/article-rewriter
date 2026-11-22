@@ -6,6 +6,7 @@ from bs4 import BeautifulSoup
 import trafilatura
 from typing import Tuple, List, Dict, Optional
 from pathlib import Path
+from urllib.parse import urlparse
 from ..config import IMAGES_DIR
 
 
@@ -22,9 +23,21 @@ OFFICIAL_MINISTRIES = [
 ]
 
 OFFICIAL_DOMAINS = [
-    "xinhuanet.com", "news.cn", "people.com.cn", "cctv.com", "gov.cn", "huanqiu.com",
+    "xinhuanet.com", "news.cn", "people.cn", "people.com.cn", "cctv.com", "gov.cn", "huanqiu.com",
     "chinanews.com.cn", "gmw.cn", "ce.cn", "youth.cn", "qstheory.cn"
 ]
+
+OFFICIAL_DOMAIN_NAMES = {
+    "news.cn": "新华网", "xinhuanet.com": "新华网", "people.cn": "人民网",
+    "people.com.cn": "人民网", "cctv.com": "央视网", "gov.cn": "中国政府网",
+    "qstheory.cn": "求是网", "gmw.cn": "光明网", "ce.cn": "经济日报",
+    "chinanews.com.cn": "中国新闻网", "mofcom.gov.cn": "商务部",
+    "mfa.gov.cn": "外交部", "miit.gov.cn": "工业和信息化部",
+    "ndrc.gov.cn": "国家发展改革委", "mof.gov.cn": "财政部",
+    "moe.gov.cn": "教育部", "nhc.gov.cn": "国家卫生健康委",
+    "mee.gov.cn": "生态环境部", "mot.gov.cn": "交通运输部",
+    "samr.gov.cn": "市场监管总局", "customs.gov.cn": "海关总署",
+}
 
 # 常见自媒体、MCN或公司账号特征词（判定为自媒体，绝非官方权威）
 SELF_MEDIA_PATTERNS = [
@@ -73,9 +86,12 @@ class ArticleScraper:
 
         # 2. 检查域名
         if url:
+            # Compare parsed hostnames to prevent lookalike domains from passing the official-source check.
+            host = (urlparse(url).hostname or "").lower().rstrip(".")
             for domain in OFFICIAL_DOMAINS:
-                if domain in url.lower():
-                    return True, "官方权威媒体", f"匹配官方权威站点域名 ({domain})"
+                if host == domain or host.endswith("." + domain):
+                    publisher = OFFICIAL_DOMAIN_NAMES.get(domain, "官方权威媒体")
+                    return True, publisher, f"匹配官方权威站点域名 ({domain})"
 
         # 已识别到发布账号但未匹配官号时，以账号身份为准，不能因正文提及官媒而改标来源。
         if clean_author:

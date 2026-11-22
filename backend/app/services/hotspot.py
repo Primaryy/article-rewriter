@@ -353,8 +353,24 @@ class HotspotService:
                         p_cat = p_meta["cat"]
                         p_label = p_meta["label"]
 
+                        card_links = [
+                            a for a in c.find_all("a")
+                            if a.get("href") and not a.get("href", "").startswith("/n/")
+                        ]
+                        card_heat_values = [
+                            value.get_text(strip=True)
+                            for a in card_links
+                            if (value := a.find("span", class_="e")) and value.get_text(strip=True)
+                        ]
+                        repeated_heat_placeholders = set()
+                        if p_id == "weixin":
+                            # TopHub may repeat a capped placeholder heat across many accounts.
+                            for value in set(card_heat_values):
+                                if card_heat_values.count(value) >= 3:
+                                    repeated_heat_placeholders.add(value)
+
                         rank_counter = 1
-                        for a in c.find_all("a"):
+                        for a in card_links:
                             href = a.get("href", "")
                             if href.startswith("/n/") or not href:
                                 continue
@@ -370,6 +386,8 @@ class HotspotService:
                             title = t_el.get_text(strip=True) if t_el else a.get_text(strip=True)
                             title = re.sub(r"^\d+\s*", "", title).strip()
                             heat = e_el.get_text(strip=True) if e_el else ""
+                            if heat in repeated_heat_placeholders:
+                                heat = ""
                             if not title or len(title) < 2:
                                 continue
 
@@ -429,12 +447,13 @@ class HotspotService:
         return [o for o in opts if o.id == "all" or o.count > 0]
 
     async def refresh_all_hotspots(self) -> HotspotListResponse:
-        """多路并发刷新热点列表 (头条原生文章 + 头条热榜 + NewsNow 多平台)"""
+        """并发刷新 TopHub、NewsNow 与头条原生文章/热榜。"""
         async with httpx.AsyncClient(timeout=14) as client:
             tt_art_task = self.fetch_toutiao_articles(client)
             board_task = self.fetch_hot_board(client)
             newsnow_task = self.fetch_newsnow(client)
-            results = await asyncio.gather(newsnow_task, tt_art_task, board_task, return_exceptions=True)
+            tophub_task = self.fetch_tophub_platforms(client)
+            results = await asyncio.gather(newsnow_task, tt_art_task, board_task, tophub_task, return_exceptions=True)
 
         all_items = []
         seen_titles = set()
@@ -442,6 +461,9 @@ class HotspotService:
         for res in results:
             if isinstance(res, list):
                 for item in res:
+                    if "/trending/" in (item.article_url or ""):
+                        item.is_video = True
+                        item.content_type = "video"
                     key = item.title.replace(" ", "").replace("，", "").replace("！", "")[:15]
                     if key and key not in seen_titles:
                         seen_titles.add(key)
@@ -454,7 +476,8 @@ class HotspotService:
             "success": True,
             "total": len(all_items),
             "updated_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            "cache_version": 2,
+            # Version 4 invalidates cached Toutiao trending items that were mislabeled as articles.
+            "cache_version": 4,
             "only_articles": True,
             "platforms": [p.model_dump() for p in platforms],
             "categories": categories,
@@ -493,7 +516,7 @@ class HotspotService:
                     updated_at_str = data.get("updated_at", "")
                     if updated_at_str:
                         updated_time = datetime.datetime.strptime(updated_at_str, "%Y-%m-%d %H:%M:%S")
-                        if data.get("cache_version") == 2 and (datetime.datetime.now() - updated_time).total_seconds() < 900:
+                        if data.get("cache_version") == 4 and (datetime.datetime.now() - updated_time).total_seconds() < 900:
                             items = [HotspotItem(**item) for item in data.get("items", [])]
             except Exception as e:
                 print(f"Read cache error: {e}")

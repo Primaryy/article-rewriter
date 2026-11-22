@@ -93,22 +93,159 @@
     ::-webkit-scrollbar-thumb:hover {
       background: rgba(148, 163, 184, 0.5);
     }
+    :root {
+      --background: #f4f6f5;
+      --foreground: #202923;
+      --muted-foreground: #65736b;
+      --card: #ffffff;
+      --content: #f8faf9;
+      --border: #e1e7e3;
+      --accent: #177a58;
+      --accent-hover: #116747;
+      --accent-soft: #e9f4ef;
+      color-scheme: light;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #141916;
+        --foreground: #e8eeea;
+        --muted-foreground: #a1ada5;
+        --card: #1b221e;
+        --content: #171e1a;
+        --border: #303a34;
+        --accent: #63b68f;
+        --accent-hover: #79c69f;
+        --accent-soft: #20372c;
+        color-scheme: dark;
+      }
+    }
+    body { font-family: Inter, "Segoe UI", "Microsoft YaHei", sans-serif !important; }
+    header { box-shadow: none !important; }
+    .rounded-xl, .rounded-2xl { border-radius: 8px !important; }
+    .rounded-lg { border-radius: 6px !important; }
+    .shadow-xs, .shadow-2xs, .shadow-sm, .shadow-md { box-shadow: none !important; }
+    .bg-gradient-to-r, .bg-gradient-to-br { background-image: none !important; }
+    #leftViewHotspot > div:first-child {
+      border-color: var(--border) !important;
+      background: var(--card) !important;
+    }
+    #leftViewRewrite > div:nth-child(n+2):nth-child(-n+6) {
+      padding: 12px 0 !important;
+      border-width: 0 0 1px !important;
+      border-color: var(--border) !important;
+      border-radius: 0 !important;
+      background: transparent !important;
+      box-shadow: none !important;
+    }
+    #leftViewRewrite > div:first-child {
+      border-radius: 6px !important;
+      background: var(--accent-soft) !important;
+    }
+    #leftTabHotspot, #leftTabRewrite { border-radius: 6px !important; }
+    #leftTabHotspot.bg-\[var\(--content\)\] { color: var(--accent) !important; }
+    #leftTabRewrite.bg-\[var\(--content\)\] { color: var(--accent) !important; }
+    #brandMark { background: var(--accent) !important; background-image: none !important; }
+    #leftViewHotspot .border-red-500\/30 { border-color: var(--border) !important; }
+    #hotspotContentTypeFilter, #imageSourcePref, #imageMode, #imageStyle, #qualityTierGroup label,
+    #titleList button { border-radius: 6px !important; }
+    #hotspotCategoryContainer .hotspot-tab { border-radius: 6px !important; }
+    #hotspotCategoryContainer .hotspot-tab.bg-red-600,
+    #viewBtnStream.bg-\[var\(--card\)\],
+    #tabPreview.bg-\[var\(--card\)\] {
+      background: var(--accent-soft) !important;
+      color: var(--accent) !important;
+      border-color: var(--accent-soft) !important;
+      box-shadow: none !important;
+    }
+    #sceneCard-official.border-blue-500,
+    #tierCard-master.border-red-500 {
+      border-color: var(--accent) !important;
+      background: var(--accent-soft) !important;
+      box-shadow: none !important;
+    }
+    #leftViewRewrite label:has(> input[type="radio"]:checked) {
+      border-color: var(--accent) !important;
+      background: var(--accent-soft) !important;
+      color: var(--accent) !important;
+      box-shadow: none !important;
+    }
+    #leftViewRewrite label:has(> input[type="radio"]:checked) .tier-title { color: var(--accent) !important; }
+    #aiImageToggle:checked + div { background-color: var(--accent) !important; }
+    #transformBtn, #copyContentButton, #parseBtn {
+      background: var(--accent) !important;
+      background-image: none !important;
+      color: #fff !important;
+      border-radius: 6px !important;
+      box-shadow: none !important;
+      transform: none !important;
+    }
+    #hotspotCategoryContainer .hotspot-tab.bg-red-600 { color: #fff !important; background: var(--accent) !important; }
+    #qualityTierCard #tierCard-master.border-red-500 .tier-title { color: var(--accent) !important; }
+    #transformBtn:hover, #copyContentButton:hover, #parseBtn:hover { background: var(--accent-hover) !important; }
+    #transformBtn { min-height: 42px; }
+    input:not([type="checkbox"]):not([type="radio"]), textarea, select {
+      border-radius: 6px !important;
+      font-size: 12px;
+    }
+    button { transition: background-color .14s ease, border-color .14s ease, color .14s ease, opacity .14s ease; }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .prose { font-size: 15px !important; line-height: 1.85 !important; }
+    #currentArticleTitle { font-size: 24px !important; line-height: 1.4 !important; }
+    #hotspotListContainer > div { border-radius: 6px !important; }
+    .hotspot-panel-heading { flex-wrap: wrap; gap: 8px 12px; }
+    .hotspot-panel-actions { width: 100%; justify-content: space-between; flex-wrap: wrap; }
+    .hotspot-panel-actions > a,
+    .hotspot-panel-actions > button { min-height: 30px; }
+    #hotspotPlatformContainer button { min-height: 30px; font-size: 11px !important; }
+    #hotspotCategoryContainer .hotspot-tab { font-size: 11px !important; padding: 5px 9px !important; }
+    #hotspotSearchInput { min-height: 36px; font-size: 12px !important; }
+    #leftViewRewrite [class*="text-[9px]"] { font-size: 10px !important; }
+    #leftViewRewrite [class*="text-[10px]"] { font-size: 11px !important; }
+    #leftViewRewrite h2 { font-size: 13px !important; }
+    #rightContentPanel { background: var(--card); }
+    #viewPreview, #viewAudit, #viewLogs { max-width: 860px; }
+    #packagingCard { border-color: var(--border) !important; background: var(--content) !important; }
+    #scoreBanner { border-color: var(--border) !important; background: var(--content) !important; box-shadow: none !important; }
+    #leftViewHotspot .bg-red-600,
+    #leftViewRewrite .bg-red-600,
+    #viewPreview .bg-red-600,
+    #viewAudit .bg-red-600 { background-color: var(--accent) !important; }
+    #leftViewHotspot .hover\:bg-red-700:hover,
+    #leftViewRewrite .hover\:bg-red-700:hover,
+    #viewPreview .hover\:bg-red-700:hover,
+    #viewAudit .hover\:bg-red-700:hover { background-color: var(--accent-hover) !important; }
+    #badgeQuote, #badgeNoBinary, #badgePoliticalSafe, #badgeSourceNote { border-radius: 6px !important; }
+    #auditBadge, #logBadge { border-radius: 4px !important; }
+    @media (max-width: 1279px) {
+      #topTextModel, #topImageModel { max-width: 120px; display: inline-block; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+      header { padding-left: 16px !important; padding-right: 16px !important; }
+    }
+    @media (max-width: 1023px) {
+      body { min-height: 100vh; height: auto !important; overflow: auto !important; }
+      main { overflow: visible !important; }
+      main > section { min-height: 520px; }
+      #leftViewHotspot, #leftViewRewrite { overflow: visible !important; }
+      #hotspotListContainer { max-height: 65vh; }
+    }
   </style>
 </head>
-<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen lg:h-screen lg:overflow-hidden flex flex-col font-sans select-none">
+  <body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen lg:h-screen lg:overflow-hidden flex flex-col font-sans">
 
   <!-- 顶部导航栏 -->
   <header class="h-14 border-b border-[var(--border)] bg-[var(--card)] px-6 flex items-center justify-between sticky top-0 z-30 shadow-xs">
     <div class="flex items-center gap-3">
-      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-red-500 to-rose-600 flex items-center justify-center text-white font-bold text-lg shadow-sm">
+      <div id="brandMark" class="w-8 h-8 rounded-lg bg-[var(--accent)] flex items-center justify-center text-white font-bold text-lg">
         头
       </div>
       <div>
         <h1 class="text-sm font-bold tracking-tight flex items-center gap-2">
           智写头条 · AI 转写质检工作台
-          <span class="text-[10px] bg-red-500/10 text-red-500 font-semibold px-1.5 py-0.5 rounded border border-red-500/20">头条爆款版</span>
+          <span class="text-[10px] bg-[var(--accent-soft)] text-[var(--accent)] font-semibold px-1.5 py-0.5 rounded border border-[var(--border)]">创作工作台</span>
         </h1>
-        <p class="text-[11px] text-[var(--muted-foreground)]">全源解析 · 智能重塑 · AI生图插图 · 90分门禁质检</p>
+        <p class="text-[11px] text-[var(--muted-foreground)]">热点选题 · 文章转写 · 质量审核</p>
       </div>
     </div>
 
@@ -175,18 +312,21 @@
       <div id="leftViewHotspot" class="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
         <div class="bg-[var(--card)] border border-red-500/30 rounded-xl p-3.5 shadow-xs flex-1 min-h-0 flex flex-col space-y-3 relative overflow-hidden bg-gradient-to-br from-red-500/5 via-[var(--card)] to-[var(--card)]">
           <!-- 标题与状态 -->
-          <div class="flex items-center justify-between pb-2 border-b border-[var(--border)] shrink-0">
+          <div class="hotspot-panel-heading flex items-center justify-between pb-2 border-b border-[var(--border)] shrink-0">
             <div class="flex items-center gap-2">
               <h2 class="text-xs font-bold text-[var(--foreground)] flex items-center gap-1.5">
                 🔥 今日热点雷达
               </h2>
               <span id="hotspotCountBadge" class="text-[10px] bg-red-500/10 text-red-600 font-bold px-1.5 py-0.2 rounded-full">实时 400+ 条</span>
             </div>
-            <div class="flex items-center gap-1.5 text-[11px]">
-              <!-- 仅长图文文章过滤开关 -->
-              <label class="flex items-center gap-1 px-2 py-0.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold cursor-pointer select-none transition-all hover:bg-emerald-500/20" title="已开启严格文章模式：自动过滤所有视频与视频事件，只展示可直接转写的纯长图文文章">
-                <input type="checkbox" id="onlyArticlesToggle" checked onchange="toggleOnlyArticles(this.checked)" class="rounded text-emerald-600 focus:ring-0 w-3 h-3 cursor-pointer">
-                <span>📄 仅长图文文章</span>
+            <div class="hotspot-panel-actions flex items-center gap-1.5 text-[11px]">
+              <label class="flex items-center gap-1 text-[10px] font-bold text-[var(--muted-foreground)]" title="筛选热点内容类型">
+                <span>内容</span>
+                <select id="hotspotContentTypeFilter" onchange="setHotspotContentType(this.value)" class="h-7 px-1.5 rounded border border-[var(--border)] bg-[var(--content)] text-[10px] font-semibold text-[var(--foreground)] cursor-pointer focus:outline-none focus:border-emerald-500">
+                  <option value="article" selected>文章</option>
+                  <option value="video">视频</option>
+                  <option value="all">全部</option>
+                </select>
               </label>
 
               <!-- 视图切换：列表流 vs TopHub 经典看板 -->
@@ -195,6 +335,7 @@
                 <button id="viewBtnBoard" onclick="switchHotspotView('board')" class="px-2 py-0.5 rounded font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-all cursor-pointer">🗂️ 看板</button>
               </div>
 
+              <a href="/official-watch" title="管理官网订阅与转写草稿" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--content)] text-[10px] font-medium hover:border-emerald-500 hover:text-emerald-700">官网自动转写</a>
               <button onclick="fetchHotspots(true)" id="refreshHotspotBtn" title="刷新最新热榜" class="p-1 hover:bg-[var(--content)] rounded text-[var(--muted-foreground)] hover:text-red-500 transition-colors cursor-pointer">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
               </button>
@@ -477,7 +618,7 @@
       <!-- 核心大行动按钮 -->
       <button onclick="handleStartTransform()" id="transformBtn" class="w-full py-3.5 bg-gradient-to-r from-red-600 via-rose-600 to-red-600 hover:opacity-95 text-white font-bold text-sm rounded-xl shadow-md flex items-center justify-center gap-2 transition-all transform active:scale-[0.99] cursor-pointer">
         <svg class="w-4 h-4 animate-spin hidden" id="transformSpinner" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
-        <span id="transformBtnText">🚀 开始智能转写与 AI 双重视角质检</span>
+        <span id="transformBtnText">开始转写并质检</span>
       </button>
 
       <!-- 快捷提示 -->
@@ -529,9 +670,9 @@
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-bold text-red-600 flex items-center gap-1">
             <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"></path></svg>
-            头条爆款三段式备选标题（点击切换主标题）
+            候选标题 · 点击切换主标题
           </span>
-          <span class="text-[10px] text-[var(--muted-foreground)]">算法推荐CTR提升35%</span>
+          <span class="text-[10px] text-[var(--muted-foreground)]">3 个候选标题</span>
         </div>
         <div class="flex gap-2 overflow-x-auto pb-1 text-xs" id="titleList">
           <span class="text-xs text-[var(--muted-foreground)] py-1">暂无标题，点击左侧开始转写自动生成</span>
@@ -586,7 +727,7 @@
           <!-- 正文预览区 -->
           <div class="prose max-w-none text-sm leading-relaxed space-y-4 text-[var(--foreground)]" id="articleBody">
             <p class="text-[var(--muted-foreground)] text-center py-12">
-              请在左侧输入文章链接或粘贴正文，然后点击“开始智能转写”。
+              输入文章链接或粘贴正文后，点击“开始转写并质检”。
             </p>
           </div>
         </div>
@@ -725,7 +866,7 @@
           <!-- 日志动态列表 -->
           <div id="executionLogContainer" class="space-y-2.5">
             <div class="p-8 text-center text-xs text-[var(--muted-foreground)] border border-dashed border-[var(--border)] rounded-xl">
-              暂无执行日志。点击左侧“🚀 开始智能转写与 AI 双重视角质检”即可实时查看每一步流转记录。
+              暂无执行日志。开始转写后，这里会显示各阶段执行结果。
             </div>
           </div>
         </div>
@@ -1275,13 +1416,13 @@
       document.getElementById('parsedSnippet').innerText = c.slice(0, 150) + "...";
       document.getElementById('parsedMeta').innerText = `字数: ${c.length}字`;
 
-      const textToScan = (t + " " + c.slice(0, 1500));
-      const officialKws = ["新华社", "新华网", "人民日报", "人民网", "央视新闻", "央视网", "求是", "国务院", "外交部", "工信部", "政治局"];
-      const foundKw = officialKws.find(kw => textToScan.includes(kw));
+      const wireLead = c.slice(0, 300).match(/^\s*(?:【|\(|（)?(新华社|人民日报|央视新闻|经济日报|光明日报|中新社|中新网)(?:电|讯|北京电|客户端)?(?:】|\)|）)/);
+      const officialReportLead = c.slice(0, 300).match(/^\s*据(新华社|人民日报|央视新闻|中央广播电视总台|中国政府网)/);
+      const foundKw = wireLead?.[1] || officialReportLead?.[1];
       if (foundKw) {
-        updateDetectionBadge(true, foundKw, `原文包含【${foundKw}】官方机构署名`, false);
+        updateDetectionBadge(true, foundKw, `正文开篇具备【${foundKw}】标准官方来源电头`, false);
       } else {
-        updateDetectionBadge(false, "大众媒体", "未检测到官方权威信源特征，属于大众商业/科技类文章", false);
+        updateDetectionBadge(false, "大众媒体", "手动导入无法验证发布账号，且正文开篇未发现标准官方电头", false);
       }
       showToast("手动正文导入成功！");
     }
@@ -1882,7 +2023,7 @@
 
       if (!container) return;
       if (!logs || logs.length === 0) {
-        container.innerHTML = `<div class="p-8 text-center text-xs text-[var(--muted-foreground)] border border-dashed border-[var(--border)] rounded-xl">暂无执行日志。点击左侧“🚀 开始智能转写与 AI 双重视角质检”即可实时查看每一步流转记录。</div>`;
+        container.innerHTML = `<div class="p-8 text-center text-xs text-[var(--muted-foreground)] border border-dashed border-[var(--border)] rounded-xl">暂无执行日志。开始转写后，这里会显示各阶段执行结果。</div>`;
         return;
       }
 
@@ -2037,12 +2178,19 @@
     let currentHotspotPlatform = 'all';
     let currentHotspotFilter = 'all';
     let currentHotspotKeyword = '';
-    let onlyArticlesMode = true; // 严格长图文文章模式开关
+    let onlyArticlesMode = true;
+    let currentHotspotContentType = 'article';
 
-    function toggleOnlyArticles(checked) {
-      onlyArticlesMode = checked;
+    // Keep stream, board, and badge filtering aligned, including legacy trending URLs.
+    function isHotspotVideo(item) {
+      return Boolean(item && (item.is_video || item.content_type === 'video' || (item.article_url || '').includes('/trending/')));
+    }
+
+    function setHotspotContentType(type) {
+      currentHotspotContentType = ['article', 'video', 'all'].includes(type) ? type : 'article';
+      onlyArticlesMode = currentHotspotContentType === 'article';
       fetchHotspots(false);
-      showToast(checked ? "📄 已开启仅长图文文章模式 (已自动过滤视频)" : "🌐 已切换为全网综合模式 (包含视频)");
+      showToast(currentHotspotContentType === 'article' ? '📄 仅显示图文文章' : currentHotspotContentType === 'video' ? '🎬 仅显示视频热点' : '🌐 显示全部内容');
     }
 
     // 左栏双 Tab 切换 (🔥今日热点榜 vs ✍️文章转写)
@@ -2075,33 +2223,46 @@
 
       if (forceRefresh) {
         resetHotspotSearchInput();
-        if (refBtn) refBtn.classList.add('animate-spin');
-        container.innerHTML = `<div class="py-8 text-center text-xs text-[var(--muted-foreground)]"><span class="inline-block animate-spin mr-1">⚡</span> 正在同步全网多平台 (头条/知乎/微信/36氪等) 最新真实图文热榜...</div>`;
+        if (refBtn) {
+          refBtn.classList.add('animate-spin');
+          refBtn.disabled = true;
+        }
+        container.innerHTML = `<div class="py-8 text-center text-xs text-[var(--muted-foreground)]"><span class="inline-block animate-spin mr-1">⚡</span> 正在同步全网多平台最新热榜...</div>`;
       }
 
       try {
-        const endpoint = forceRefresh ? `${API_BASE}/api/hotspots/refresh` : `${API_BASE}/api/hotspots?only_articles=${onlyArticlesMode}`;
+        const endpoint = forceRefresh
+          ? `${API_BASE}/api/hotspots/refresh?only_articles=${onlyArticlesMode}`
+          : `${API_BASE}/api/hotspots?only_articles=${onlyArticlesMode}`;
         const method = forceRefresh ? 'POST' : 'GET';
         const res = await fetch(endpoint, { method });
         const data = await res.json();
         if (data.success && data.items) {
           allHotspotItems = data.items;
           if (onlyArticlesMode) {
-            allHotspotItems = allHotspotItems.filter(i => !i.is_video);
+            allHotspotItems = allHotspotItems.filter(i => !isHotspotVideo(i));
           }
           allPlatforms = data.platforms || [];
-          if (badge) badge.innerText = onlyArticlesMode ? `图文 ${allHotspotItems.length} 篇` : `全网 ${data.total} 条`;
+          const visibleCount = currentHotspotContentType === 'video'
+            ? allHotspotItems.filter(isHotspotVideo).length
+            : allHotspotItems.length;
+          if (badge) badge.innerText = currentHotspotContentType === 'article' ? `图文 ${visibleCount} 篇` : currentHotspotContentType === 'video' ? `视频 ${visibleCount} 条` : `全网 ${visibleCount} 条`;
           if (tabCount) tabCount.innerText = `${allHotspotItems.length}篇`;
           renderPlatformTabs(allPlatforms);
           renderFilteredHotspots();
-          if (forceRefresh) showToast("🔥 已成功聚合全网各大平台最新真实图文热榜！");
+          if (forceRefresh) showToast(`🔥 热榜已刷新，共 ${allHotspotItems.length} 条${currentHotspotContentType === 'article' ? '图文文章' : currentHotspotContentType === 'video' ? '视频热点' : '内容'}`);
         } else {
           container.innerHTML = `<div class="py-6 text-center text-xs text-red-500">获取热点失败: ${data.error || '接口异常'}</div>`;
+          if (forceRefresh) showToast(`热点刷新失败：${data.error || '接口异常'}`);
         }
       } catch (e) {
         container.innerHTML = `<div class="py-6 text-center text-xs text-[var(--muted-foreground)]">暂无法连接热点服务，可点击重试</div>`;
+        if (forceRefresh) showToast(`热点刷新失败：${e.message}`);
       } finally {
-        if (refBtn) refBtn.classList.remove('animate-spin');
+        if (refBtn) {
+          refBtn.classList.remove('animate-spin');
+          refBtn.disabled = false;
+        }
       }
     }
 
@@ -2182,7 +2343,7 @@
       boardWrapper.className = 'space-y-3';
 
       platformOrder.forEach(p => {
-        const pItems = allHotspotItems.filter(i => i.platform === p.id).slice(0, 5);
+        const pItems = allHotspotItems.filter(i => i.platform === p.id && (currentHotspotContentType === 'all' || (currentHotspotContentType === 'video' ? isHotspotVideo(i) : !isHotspotVideo(i)))).slice(0, 5);
         if (pItems.length === 0) return;
 
         const card = document.createElement('div');
@@ -2280,6 +2441,11 @@
 
     function renderFilteredHotspots() {
       let items = allHotspotItems;
+      if (currentHotspotContentType === 'video') {
+        items = items.filter(isHotspotVideo);
+      } else if (currentHotspotContentType === 'article') {
+        items = items.filter(i => !isHotspotVideo(i));
+      }
       if (currentHotspotPlatform !== 'all') {
         items = items.filter(i => i.platform === currentHotspotPlatform);
       }
@@ -2326,7 +2492,7 @@
           ? `<span class="rank-top-badge" style="background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%) !important; color: #ffffff !important;">#${rankNum} TOP</span>`
           : `<span class="rank-normal-badge">#${rankNum}</span>`;
 
-        const isVideo = Boolean(item.is_video || (item.article_url || '').includes('/trending/'));
+        const isVideo = isHotspotVideo(item);
 
         const platformBadge = `<span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-neutral-100 dark:bg-neutral-800 text-[var(--foreground)] border border-[var(--border)]">${item.platform_icon || '🌐'} ${item.platform_name || '综合'}</span>`;
 
