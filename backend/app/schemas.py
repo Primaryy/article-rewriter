@@ -2,6 +2,26 @@ from pydantic import BaseModel, Field
 from typing import List, Optional, Dict, Any, Literal
 
 
+class TopicResolveRequest(BaseModel):
+    title: str
+    platform_name: str = ""
+    rank: int = 0
+    hot_value: str = ""
+    abstract: str = ""
+
+
+class TopicResolveResponse(BaseModel):
+    success: bool
+    title: str
+    content: str
+    images: List[str] = []
+    evidence_sources: List[Dict[str, str]] = []
+    official_hits: int = 0
+    news_hits: int = 0
+    has_rich_facts: bool = False
+    error: Optional[str] = None
+
+
 class ParseRequest(BaseModel):
     url: Optional[str] = Field(None, description="要解析的文章链接")
     raw_title: Optional[str] = Field(None, description="手动输入的标题")
@@ -37,8 +57,12 @@ class RewriteRequest(BaseModel):
     source_title: Optional[str] = None
     source_content: Optional[str] = None
     content_type: Literal["article", "micro_headline"] = Field("article", description="发布内容类型：article 或 micro_headline")
-    # 场景分类：political_authoritative（时政权威文稿）/ general_info（普通资讯/科技科普）
-    scene: str = Field("political_authoritative", description="场景：political_authoritative 或 general_info")
+    # 场景分类：political_authoritative（时政权威文稿）/ general_info（普通资讯/科技科普）/ topic_commentary（话题点评与时评观点）
+    scene: str = Field("political_authoritative", description="场景：political_authoritative, general_info 或 topic_commentary")
+    commentary_angle: Literal["balanced", "livelihood", "industry", "constructive"] = Field("balanced", description="话题点评视角：balanced, livelihood, industry, constructive")
+    commentary_stance: Literal["neutral", "mild_critique", "constructive_appeal", "supportive"] = Field("neutral", description="点评立场倾向：neutral, mild_critique, constructive_appeal, supportive")
+    target_audience: Literal["general", "office_workers", "families", "students", "industry_pros"] = Field("general", description="受众定位")
+    commentary_platform: Literal["auto", "toutiao", "wechat", "weibo", "xiaohongshu", "douyin", "zhihu"] = Field("auto", description="点评目标平台风格")
     # 标题模式：steady（稳妥权威陈述）/ moderate（温和信息流设问）/ traffic（流量悬念，附风险提示）
     title_mode: str = Field("steady", description="标题模式：steady, moderate, traffic")
     quality_tier: str = Field("master", description="speed, deep, master")
@@ -50,6 +74,40 @@ class RewriteRequest(BaseModel):
     image_style: str = Field("photo", description="photo, real, illustration")
     image_source_preference: str = Field("web_first", description="web_first (优先全网/原文找图，不足AI补齐), web_only (仅全网/原文真实图，0消耗Token), ai_only (纯AI生图)")
     fallback_cached_images: List[str] = Field(default=[], description="原文已缓存的本地图片，生图异常时智能保底插图")
+    abort_on_duplicate: bool = Field(False, description="转写前若发现头条平台已有高重复或过时稿件，是否自动中止以节省 Token")
+
+
+class SimilarityCheckRequest(BaseModel):
+    title: str
+    content: str = ""
+    source_url: Optional[str] = None
+
+
+class PlatformMatchItem(BaseModel):
+    title: str
+    source: str = ""
+    datetime: str = ""
+    read_count: int = 0
+    comment_count: int = 0
+    similarity: float = 0.0
+    url: str = ""
+    is_official: bool = False
+    match_origin: str = "toutiao_platform"
+
+
+class SimilarityCheckResponse(BaseModel):
+    success: bool
+    status: Literal["fresh", "crowded", "stale"] = "fresh"
+    risk_label: str = ""
+    summary: str = ""
+    recommendation: str = ""
+    total_hits: int = 0
+    high_sim_count: int = 0
+    self_media_high_sim_count: int = 0
+    local_duplicate_count: int = 0
+    earliest_pub_time: str = ""
+    matches: List[PlatformMatchItem] = []
+    error: Optional[str] = None
 
 
 class GeneratedImage(BaseModel):
@@ -98,6 +156,7 @@ class RewriteResponse(BaseModel):
     summary: str = ""  # 头条发文摘要 (50-100字)
     tags: List[str] = []  # 头条推荐中性标签 (3-5个)
     source_note: str = ""  # 官方信源尾注声明
+    commentary_kit: Optional[Dict[str, Any]] = None  # 话题点评策划锦囊（选题分析/金句备选/风险提示）
     images: List[GeneratedImage] = []
     word_count: int = 0
     read_time_minutes: int = 0
@@ -112,6 +171,10 @@ class FixRequest(BaseModel):
     source_title: Optional[str] = None
     source_content: Optional[str] = None
     scene: str = "political_authoritative"
+    commentary_angle: Literal["balanced", "livelihood", "industry", "constructive"] = "balanced"
+    commentary_stance: Literal["neutral", "mild_critique", "constructive_appeal", "supportive"] = "neutral"
+    target_audience: Literal["general", "office_workers", "families", "students", "industry_pros"] = "general"
+    commentary_platform: Literal["auto", "toutiao", "wechat", "weibo", "xiaohongshu", "douyin", "zhihu"] = "auto"
     content_type: Literal["article", "micro_headline"] = "article"
     fix_type: str = Field("all", description="violations, boost, or all")
     violations: Optional[List[ViolationItem]] = None
@@ -125,6 +188,27 @@ class FixResponse(BaseModel):
     summary: str = ""
     tags: List[str] = []
     audit_result: Optional[AuditResponse] = None
+    logs: List[ExecutionLogItem] = []
+    error: Optional[str] = None
+
+
+class InsertImagesRequest(BaseModel):
+    title: str
+    content: str
+    source_title: Optional[str] = None
+    source_content: Optional[str] = None
+    scene: str = "political_authoritative"
+    image_mode: str = Field("3", description="1, 3, inline")
+    image_style: str = Field("photo", description="photo, real, illustration")
+    image_source_preference: str = Field("web_first", description="web_first, web_only, ai_only")
+    fallback_cached_images: List[str] = Field(default=[])
+    replace_existing: bool = True
+
+
+class InsertImagesResponse(BaseModel):
+    success: bool
+    content: str
+    images: List[GeneratedImage] = []
     logs: List[ExecutionLogItem] = []
     error: Optional[str] = None
 

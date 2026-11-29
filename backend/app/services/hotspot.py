@@ -5,11 +5,11 @@ import asyncio
 import datetime
 from pathlib import Path
 from typing import List, Dict, Any, Optional
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 import httpx
 from bs4 import BeautifulSoup
 
-from ..schemas import HotspotItem, HotspotListResponse, HotspotConfig, PushLogItem, PlatformOption
+from ..schemas import HotspotItem, HotspotListResponse, HotspotConfig, PushLogItem, PlatformOption, TopicResolveResponse
 from ..config import STORAGE_DIR
 from .scraper import ArticleScraper
 HOTSPOTS_CACHE_FILE = STORAGE_DIR / "hotspots.json"
@@ -38,6 +38,12 @@ NEWSNOW_SOURCES = {
     "douyin": ("抖音", "🎵", "news_entertainment", "短视频热点"),
     "tieba": ("百度贴吧", "🟤", "news_discussion", "社区热议"),
 }
+
+TOPIC_ONLY_PLATFORMS = {"weibo", "baidu", "tieba", "bilibili", "douyin"}
+TOPIC_ONLY_URL_RE = re.compile(
+    r"toutiao\.com/(?:trending|hot-event)/|/trending/\d+|s\.weibo\.com/weibo|(?:^|//)(?:www\.)?baidu\.com/s\?|tieba\.baidu\.com/hottopic|search\.bilibili\.com/|douyin\.com/",
+    re.IGNORECASE,
+)
 
 
 class HotspotService:
@@ -167,7 +173,7 @@ class HotspotService:
                         is_official=is_official,
                         official_reason=reason,
                         badge_type="official" if is_official else ("viral" if rank <= 3 else "hot"),
-                        content_type="video" if is_video else "article",
+                        content_type="video" if is_video else ("topic" if (source_id in TOPIC_ONLY_PLATFORMS or TOPIC_ONLY_URL_RE.search(url)) else "article"),
                         is_video=is_video,
                         created_at=datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
                     ))
@@ -412,7 +418,7 @@ class HotspotService:
                                 is_official=is_official,
                                 official_reason=reason,
                                 badge_type="official" if is_official else ("viral" if rank_val <= 3 else "hot"),
-                                content_type="video" if is_video_platform else "article",
+                                content_type="video" if is_video_platform else ("topic" if (p_id in TOPIC_ONLY_PLATFORMS or TOPIC_ONLY_URL_RE.search(href)) else "article"),
                                 is_video=is_video_platform,
                                 created_at=datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
                             ))
@@ -422,16 +428,39 @@ class HotspotService:
         return items
         return items
 
-    def _build_platform_options(self, items: List[HotspotItem], only_articles: bool = True) -> List[PlatformOption]:
+    @staticmethod
+    def is_topic_item(item: HotspotItem) -> bool:
+        """Identify hot-search / video topic stubs vs genuine readable long articles."""
+        if not item:
+            return False
+        if item.is_video or item.content_type in {"topic", "video"}:
+            return True
+        if item.platform in TOPIC_ONLY_PLATFORMS:
+            return True
+        return bool(TOPIC_ONLY_URL_RE.search(item.article_url or ""))
+
+    def _build_platform_options(
+        self,
+        items: List[HotspotItem],
+        only_articles: bool = True,
+        kind: str = ""
+    ) -> List[PlatformOption]:
         p_counts = {}
         for it in items:
-            if only_articles and it.is_video:
+            if not kind and only_articles and it.is_video:
                 continue
             p_counts[it.platform] = p_counts.get(it.platform, 0) + 1
 
         total_cnt = sum(p_counts.values())
+        normalized_kind = (kind or "").strip().lower()
+        all_label = (
+            "全网文章" if normalized_kind == "articles"
+            else ("全网话题" if normalized_kind == "topics"
+                  else ("全网图文" if only_articles else "全网综合"))
+        )
+        all_icon = "🔥" if normalized_kind == "topics" else ("📄" if (normalized_kind == "articles" or only_articles) else "🌐")
         opts = [
-            PlatformOption(id="all", name="全网图文" if only_articles else "全网综合", icon="📄" if only_articles else "🌐", count=total_cnt),
+            PlatformOption(id="all", name=all_label, icon=all_icon, count=total_cnt),
             PlatformOption(id="toutiao", name="今日头条", icon="🔴", count=p_counts.get("toutiao", 0)),
             PlatformOption(id="weixin", name="微信公众号", icon="🟢", count=p_counts.get("weixin", 0)),
             PlatformOption(id="zhihu", name="知乎", icon="🔵", count=p_counts.get("zhihu", 0)),
@@ -502,9 +531,10 @@ class HotspotService:
         platform: str = "all",
         filter_type: str = "all",
         kw: str = "",
-        only_articles: bool = True
+        only_articles: bool = True,
+        kind: str = ""
     ) -> HotspotListResponse:
-        """获取热点列表，支持严格仅图文长文章筛选（默认过滤所有视频与视频事件）"""
+        """获取热点列表，支持 articles(可抓取图文) / topics(热搜话题) 分离及旧版 only_articles 参数"""
         items = []
         updated_at_str = ""
         categories = ["全部", "🏛️ 权威时政", "💬 爆款热议", "🚀 科技财经", "🎭 娱乐生活"]
@@ -526,12 +556,22 @@ class HotspotService:
             items = res.items
             updated_at_str = res.updated_at
 
-        # 核心：根据 only_articles 过滤视频（只保留纯图文长文章）
-        if only_articles:
+        # 统一规范缓存项类型，确保热搜聚合页准确标记为 topic
+        for item in items:
+            if not item.is_video and self.is_topic_item(item) and item.content_type == "article":
+                item.content_type = "topic"
+
+        normalized_kind = (kind or "").strip().lower()
+        if normalized_kind == "articles":
+            items = [i for i in items if not self.is_topic_item(i)]
+        elif normalized_kind == "topics":
+            items = [i for i in items if self.is_topic_item(i)]
+        elif only_articles:
+            # 兼容旧参数：只过滤视频类
             items = [i for i in items if not i.is_video]
 
         # 动态根据当前模式重构可用平台选项
-        platforms = self._build_platform_options(items, only_articles=only_articles)
+        platforms = self._build_platform_options(items, only_articles=only_articles, kind=normalized_kind)
 
         # 平台筛选
         if platform and platform != "all":
@@ -638,3 +678,203 @@ class HotspotService:
             except Exception:
                 pass
         return []
+
+    @staticmethod
+    def _topic_relevance(query_terms: set[str], candidate_text: str, key_terms_fn: Any) -> int:
+        if not query_terms or not candidate_text:
+            return 0
+        cand_terms = key_terms_fn(candidate_text)
+        return len(query_terms & cand_terms)
+
+    async def resolve_topic_context(
+        self,
+        title: str,
+        *,
+        platform_name: str = "",
+        rank: int = 0,
+        hot_value: str = "",
+        abstract: str = "",
+    ) -> TopicResolveResponse:
+        """Gather real official-pool and live news reports as a factual brief for a hot-search topic."""
+        from .official_watch import STATE_PATH as WATCH_STATE_PATH, _allowed_url, _key_terms, _normalize_title
+
+        clean_title = re.sub(r"\s+", " ", (title or "").strip().strip("#")).strip()
+        if len(clean_title) < 2:
+            return TopicResolveResponse(success=False, title=clean_title, content="", error="话题标题不能为空")
+
+        query_terms = _key_terms(clean_title)
+        norm_query = _normalize_title(clean_title)
+        evidence_sources: List[Dict[str, str]] = []
+        seen_titles: set[str] = set()
+        candidate_official_urls: List[Dict[str, str]] = []
+        collected_images: List[str] = []
+
+        # 1. Check local recent official articles cache for instant authoritative reports.
+        if WATCH_STATE_PATH.exists():
+            try:
+                with open(WATCH_STATE_PATH, "r", encoding="utf-8") as f:
+                    pool = json.load(f).get("recent_official_articles", [])
+                scored_pool = []
+                for art in pool:
+                    art_title = str(art.get("title") or "").strip()
+                    overlap = self._topic_relevance(query_terms, art_title, _key_terms)
+                    if overlap >= 2 or (len(norm_query) >= 4 and norm_query in _normalize_title(art_title)):
+                        scored_pool.append((overlap, art))
+                scored_pool.sort(key=lambda pair: pair[0], reverse=True)
+                for _, art in scored_pool[:2]:
+                    art_url = str(art.get("url") or "").strip()
+                    if art_url and _allowed_url(art_url):
+                        candidate_official_urls.append({
+                            "url": art_url,
+                            "title": art.get("title", ""),
+                            "source": art.get("source_name", "权威媒体"),
+                            "published_at": art.get("published_at", ""),
+                        })
+            except Exception:
+                pass
+
+        # 2. Query Toutiao Information Search SSR JSON for live factual reporting snippets & official coverage.
+        news_snippets: List[Dict[str, Any]] = []
+        try:
+            async with httpx.AsyncClient(timeout=8.0, follow_redirects=True, headers=self.headers) as client:
+                resp = await client.get(
+                    f"https://so.toutiao.com/search?keyword={quote(clean_title)}&pd=information&dvpf=pc"
+                )
+                if resp.status_code == 200:
+                    soup = BeautifulSoup(resp.text[:500_000], "html.parser")
+                    for sc in soup.find_all("script"):
+                        raw_js = (sc.string or "").strip()
+                        if not raw_js.startswith("{"):
+                            continue
+                        try:
+                            obj = json.loads(raw_js)
+                        except Exception:
+                            continue
+                        d = obj.get("data")
+                        if not isinstance(d, dict):
+                            continue
+                        emp = d.get("emphasized") if isinstance(d.get("emphasized"), dict) else {}
+                        art_title = re.sub(r"<[^>]+>", "", str(d.get("title") or emp.get("title") or "")).strip()
+                        art_abs = re.sub(r"<[^>]+>", "", str(d.get("abstract") or emp.get("summary") or "")).strip()
+                        src_name = str(d.get("source") or emp.get("source") or "").strip()
+                        art_url = str(d.get("article_url") or d.get("share_url") or "").strip()
+                        if not (art_title and art_abs and len(art_abs) >= 24):
+                            continue
+                        rel = self._topic_relevance(query_terms, f"{art_title} {art_abs}", _key_terms)
+                        if rel < 1:
+                            continue
+                        norm_t = _normalize_title(art_title)[:18]
+                        if norm_t in seen_titles:
+                            continue
+                        seen_titles.add(norm_t)
+                        is_off, det_src, _ = self.scraper.detect_official_source(art_title, art_abs, url=art_url, author=src_name)
+                        if is_off and art_url and _allowed_url(art_url) and len(candidate_official_urls) < 3:
+                            candidate_official_urls.append({
+                                "url": art_url,
+                                "title": art_title,
+                                "source": det_src or src_name or "官方媒体",
+                                "published_at": "",
+                            })
+                        # Prioritize official/credible media outlets above random self-media snippets.
+                        weight = rel + (10 if is_off else (4 if src_name in {"人民日报", "新华社", "央视新闻", "光明网", "澎湃新闻", "观察者网", "经济日报", "中国新闻网", "新浪财经"} else 0))
+                        news_snippets.append({
+                            "weight": weight,
+                            "is_official": is_off,
+                            "source": (det_src if is_off else src_name) or "公开报道",
+                            "title": art_title,
+                            "abstract": art_abs,
+                            "url": art_url,
+                        })
+        except Exception as e:
+            print(f"[TopicResolve] search failed for {clean_title}: {e}")
+
+        news_snippets.sort(key=lambda item: item["weight"], reverse=True)
+
+        # 3. Fetch up to 1 full allowlisted official article directly first (avoid overseas Jina latency) for deep facts + images.
+        official_full_excerpt = ""
+        official_hits = 0
+        if candidate_official_urls:
+            import trafilatura
+            from urllib.parse import urljoin
+            async with httpx.AsyncClient(timeout=5.0, follow_redirects=True, headers=self.headers) as art_client:
+                for cand in candidate_official_urls[:2]:
+                    art_url = cand["url"]
+                    if not _allowed_url(art_url):
+                        continue
+                    try:
+                        page_resp = await art_client.get(art_url)
+                        if page_resp.status_code == 200 and _allowed_url(str(page_resp.url)):
+                            soup_art = BeautifulSoup(page_resp.text[:800_000], "html.parser")
+                            extracted = trafilatura.extract(str(soup_art), include_images=False, include_links=False) or ""
+                            if len(extracted.strip()) >= 120:
+                                h1_el = soup_art.find("h1")
+                                art_t = (h1_el.get_text(" ", strip=True) if h1_el else "") or cand["title"]
+                                imgs_found: List[str] = []
+                                for im in soup_art.select("article img, .content img, .text img, #Content img, .rm_txt_con img, .cnt_bd img, main img"):
+                                    src_raw = (im.get("data-src") or im.get("src") or "").strip()
+                                    if src_raw.startswith(("http://", "https://", "//", "/")):
+                                        abs_img = "https:" + src_raw if src_raw.startswith("//") else urljoin(str(page_resp.url), src_raw)
+                                        low_img = abs_img.lower()
+                                        if any(marker in low_img for marker in ("logo", "templet", "icon", "avatar", "qrcode", "share.png")):
+                                            continue
+                                        if abs_img.startswith(("https://", "http://")) and abs_img not in imgs_found:
+                                            imgs_found.append(abs_img)
+                                official_hits += 1
+                                official_full_excerpt = extracted.strip()[:2400]
+                                collected_images.extend(imgs_found[:4])
+                                evidence_sources.append({
+                                    "title": art_t,
+                                    "source": cand["source"],
+                                    "url": str(page_resp.url),
+                                    "type": "official_article",
+                                })
+                                break
+                    except Exception:
+                        continue
+
+        # 4. Assemble clean, factual commentary source brief (strictly grounded, zero fluff).
+        lines = [f"【热议话题】：{clean_title}"]
+        meta_parts = []
+        if platform_name:
+            meta_parts.append(platform_name)
+        if rank:
+            meta_parts.append(f"第 {rank} 名")
+        if hot_value:
+            meta_parts.append(f"热度 {hot_value}")
+        if meta_parts:
+            lines.append(f"【榜单位置】：{' · '.join(meta_parts)}")
+        if abstract and abstract.strip() and abstract.strip() not in clean_title:
+            lines.append(f"【热榜梗概】：{abstract.strip()}")
+
+        if official_full_excerpt and evidence_sources:
+            top_off = evidence_sources[0]
+            lines.append(f"\n【权威媒体底稿 · {top_off['source']}】：《{top_off['title']}》")
+            lines.append(official_full_excerpt)
+
+        selected_snips = news_snippets[:4]
+        if selected_snips:
+            lines.append("\n【全网最新报道要点汇总】：")
+            for idx, sn in enumerate(selected_snips, 1):
+                lines.append(f"{idx}. 【{sn['source']}】{sn['title']}：{sn['abstract']}")
+                if not any(es.get("title") == sn["title"] for es in evidence_sources):
+                    evidence_sources.append({
+                        "title": sn["title"],
+                        "source": sn["source"],
+                        "url": sn["url"],
+                        "type": "official_snippet" if sn["is_official"] else "news_snippet",
+                    })
+
+        brief_content = "\n".join(lines).strip()
+        prose_chars = len(official_full_excerpt) + sum(len(s["abstract"]) for s in selected_snips)
+        has_rich_facts = official_hits > 0 or len(selected_snips) >= 2 or prose_chars >= 180
+
+        return TopicResolveResponse(
+            success=True,
+            title=clean_title,
+            content=brief_content,
+            images=collected_images[:6],
+            evidence_sources=evidence_sources[:5],
+            official_hits=official_hits + sum(1 for s in selected_snips if s["is_official"]),
+            news_hits=len(selected_snips),
+            has_rich_facts=has_rich_facts,
+        )

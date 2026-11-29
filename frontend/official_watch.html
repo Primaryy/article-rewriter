@@ -1,109 +1,1474 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>官网文章转写</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>官网文章转写 · 智写头条</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2314b8a6'/%3E%3Cstop offset='100%25' stop-color='%230f766e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='50%25' y='54%25' font-family='system-ui,-apple-system,sans-serif' font-weight='800' font-size='34' fill='%23ffffff' text-anchor='middle' dominant-baseline='middle'%3E头%3C/text%3E%3C/svg%3E">
+  <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    :root{font-family:system-ui,"Microsoft YaHei",sans-serif;color:#202522;background:#f4f6f5;scroll-behavior:smooth;overflow-y:auto}*{box-sizing:border-box}body{margin:0;min-height:100vh;overflow-y:auto}header{background:#fff;border-bottom:1px solid #dce3df;padding:14px 22px;display:flex;justify-content:space-between;align-items:center;gap:16px}h1{font-size:18px;margin:0}main{max-width:1100px;margin:24px auto;padding:0 18px}.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 0;border-bottom:1px solid #dce3df}.toolbar input,.toolbar select,.queue-tools select{height:36px;border:1px solid #cbd5d0;border-radius:5px;padding:0 10px;background:#fff}.toolbar input{min-width:190px;flex:1}.toolbar .feed{flex:2;min-width:280px}button{height:36px;border:1px solid #cbd5d0;background:#fff;border-radius:5px;padding:0 12px;cursor:pointer;color:#26312a}button:disabled{cursor:wait;opacity:.65}button.primary{background:#16734a;border-color:#16734a;color:white}button.danger{color:#b42318}.layout{display:grid;grid-template-columns:320px minmax(0,1fr);gap:28px;margin-top:20px}h2{font-size:14px;margin:0 0 12px}.sources,.items{border-top:1px solid #dce3df}.source,.item{padding:12px 0;border-bottom:1px solid #dce3df}.source{display:flex;justify-content:space-between;gap:8px;font-size:13px}.source small,.muted{color:#6b7770;font-size:12px}.item h3{font-size:15px;margin:0 0 7px}.item p{font-size:13px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}.item a{font-size:12px;color:#2168a5}.item-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.queue-tools{display:flex;align-items:center;gap:8px}.queue-tools select{height:32px;max-width:140px}.status{font-size:11px;color:#6b7770}.status.pending_review{color:#16734a;font-weight:700}.status.error{color:#b42318}.empty{padding:24px 0;color:#6b7770;font-size:13px}#message{font-size:12px;color:#16734a;min-height:20px}#backToTop{position:fixed;right:20px;bottom:20px;z-index:10;height:40px;border:0;border-radius:4px;background:#16734a;color:#fff;font-weight:700;box-shadow:0 2px 8px #0002;opacity:0;pointer-events:none;transform:translateY(6px);transition:opacity .15s ease,transform .15s ease}#backToTop.visible{opacity:1;pointer-events:auto;transform:translateY(0)}#backToTop:focus-visible{outline:3px solid #75b798;outline-offset:2px}@media(max-width:760px){.layout{grid-template-columns:1fr;gap:24px}header{padding:12px 16px}main{margin:16px auto}.toolbar input,.toolbar .feed{min-width:100%}.item-head{align-items:flex-start;flex-wrap:wrap}.queue-tools{margin-left:auto}#backToTop{right:14px;bottom:14px}}
-  </style>
-  <style>
-    :root{--background:#f4f6f5;--foreground:#202923;--muted-foreground:#65736b;--card:#fff;--content:#f8faf9;--border:#e1e7e3;--accent:#177a58;--accent-hover:#116747;--accent-soft:#e9f4ef;color-scheme:light}
-    @media(prefers-color-scheme:dark){:root{--background:#141916;--foreground:#e8eeea;--muted-foreground:#a1ada5;--card:#1b221e;--content:#171e1a;--border:#303a34;--accent:#63b68f;--accent-hover:#79c69f;--accent-soft:#20372c;color-scheme:dark}}
-    body{font-family:Inter,"Segoe UI","Microsoft YaHei",sans-serif;background:var(--background);color:var(--foreground);line-height:1.5}
-    header{position:sticky;top:0;z-index:5;background:var(--card);padding:12px max(18px,calc((100vw - 1100px)/2 + 18px));box-shadow:none}
-    header a{color:var(--accent)!important;text-decoration:none;font-weight:600}
-    main{max-width:1100px;margin:20px auto;padding:0 18px}
-    .muted{color:var(--muted-foreground)}
-    .toolbar{gap:8px;padding:12px 0;border-color:var(--border)}
-    .toolbar input,.toolbar select,.queue-tools select{color:var(--foreground);background:var(--card);border-color:var(--border);border-radius:6px;min-height:36px}
-    .toolbar input:focus,.toolbar select:focus,.queue-tools select:focus{outline:2px solid var(--accent);outline-offset:1px}
-    button{border-color:var(--border);background:var(--card);color:var(--foreground);border-radius:6px;font-weight:600;transition:background-color .14s ease,border-color .14s ease,color .14s ease}
-    button:hover{border-color:var(--accent);color:var(--accent)}
-    button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-    button.primary:hover{background:var(--accent-hover);color:#fff}
-    .danger{color:#b44b42!important}
-    .layout{gap:32px;margin-top:22px}
-    h1{font-size:17px;font-weight:700}
-    h2{font-size:13px;font-weight:700;margin-bottom:10px}
-    .sources,.items{border-color:var(--border)}
-    .source,.item{border-color:var(--border);padding:14px 0}
-    .item h3{font-size:15px;line-height:1.45}
-    .item p{font-size:13px;line-height:1.7}
-    .item a{color:var(--accent);font-weight:600;text-decoration:none}
-    .queue-actions{display:flex;align-items:center;gap:10px;flex-shrink:0}
-    .copy-draft{height:30px;padding:0 10px;border-color:var(--accent);color:var(--accent);font-size:12px}
-    .copy-draft:hover{background:var(--accent-soft);color:var(--accent)}
-    .status.pending_review{color:var(--accent)}
-    .status.error{color:#b44b42}
-    #message{padding:4px 0;color:var(--accent);line-height:1.5}
-    .empty{color:var(--muted-foreground)}
-    #backToTop{background:var(--accent)}
-    @media(max-width:760px){header{padding:12px 16px}.layout{gap:22px}.toolbar{gap:8px}}
+    :root {
+      --background: #f5f9f7;
+      --foreground: #1e2d2b;
+      --muted-foreground: #627571;
+      --card: #ffffff;
+      --content: #edf5f3;
+      --border: #d8e6e2;
+      --primary: #0f766e;
+      --primary-hover: #115e59;
+      --primary-soft: #e6f5f2;
+      --primary-foreground: #ffffff;
+      --accent: #b45309;
+      --accent-soft: #fef3c7;
+      --success: #059669;
+      --success-soft: #ecfdf5;
+      --warning: #d97706;
+      --warning-soft: #fffbeb;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      color-scheme: light;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0c1716;
+        --foreground: #e6f1ef;
+        --muted-foreground: #8fa6a1;
+        --card: #122220;
+        --content: #182c2a;
+        --border: #25403c;
+        --primary: #14b8a6;
+        --primary-hover: #2dd4bf;
+        --primary-soft: rgba(20, 184, 166, 0.16);
+        --primary-foreground: #07221f;
+        --accent: #f59e0b;
+        --accent-soft: rgba(245, 158, 11, 0.15);
+        --success: #34d399;
+        --success-soft: rgba(52, 211, 153, 0.14);
+        --warning: #fbbf24;
+        --warning-soft: rgba(251, 191, 36, 0.14);
+        --danger: #f87171;
+        --danger-soft: rgba(248, 113, 113, 0.14);
+        color-scheme: dark;
+      }
+    }
+
+    body {
+      font-family: Inter, "PingFang SC", "Segoe UI", "Microsoft YaHei", sans-serif;
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+      background: linear-gradient(160deg, #f6faf8 0%, #eff6f4 55%, #f7f9f7 100%);
+    }
+    @media (prefers-color-scheme: dark) {
+      body {
+        background: linear-gradient(160deg, #0b1615 0%, #0f1e1c 55%, #122422 100%);
+      }
+    }
+    button, a, select, input, textarea {
+      transition: background-color .14s ease, border-color .14s ease, color .14s ease, box-shadow .14s ease, opacity .14s ease;
+    }
+    input:not([type="checkbox"]):focus, select:focus {
+      border-color: var(--primary) !important;
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+      outline: none;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%);
+      color: var(--primary-foreground);
+      border: 1px solid transparent;
+      box-shadow: 0 3px 10px -2px rgba(15, 118, 110, 0.28);
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
+      box-shadow: 0 5px 14px -2px rgba(15, 118, 110, 0.38);
+    }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .btn-secondary {
+      background: var(--card);
+      color: var(--foreground);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .seg-active {
+      background: var(--card);
+      color: var(--primary);
+      border: 1px solid rgba(15, 118, 110, 0.26);
+      font-weight: 700;
+      box-shadow: 0 2px 6px rgba(15, 118, 110, 0.10);
+    }
+    .seg-idle {
+      background: transparent;
+      color: var(--muted-foreground);
+      border: 1px solid transparent;
+      font-weight: 500;
+    }
+    .seg-idle:hover { color: var(--primary); }
+
+    .scrollbar-none::-webkit-scrollbar { display: none; width: 0; height: 0; }
+    .scrollbar-none { -ms-overflow-style: none; scrollbar-width: none; }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(15, 118, 110, 0.20); border-radius: 9999px; }
+
+    .article-surface { font-size: 15px; line-height: 1.85; }
+    .article-surface p { margin: 0 0 14px; }
+    .article-h2 {
+      font-size: 17px;
+      font-weight: 700;
+      margin: 22px 0 10px;
+      padding-left: 12px;
+      border-left: 3px solid var(--primary);
+    }
+    .article-lead {
+      font-weight: 500;
+      background: var(--primary-soft);
+      border-left: 3px solid var(--primary);
+      padding: 10px 14px;
+      border-radius: 0 8px 8px 0;
+    }
+    .article-quote {
+      border-left: 2px solid var(--primary);
+      padding: 8px 12px;
+      color: var(--muted-foreground);
+      font-size: 13px;
+      margin: 12px 0;
+    }
+    .article-figure {
+      margin: 16px 0;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--content);
+    }
+    .article-figure img { width: 100%; max-height: 360px; object-fit: cover; display: block; }
+    .article-figure figcaption {
+      padding: 8px 12px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted-foreground);
+      background: var(--card);
+      border-top: 1px solid var(--border);
+    }
+    @media (max-width: 1023px) {
+      body { height: auto !important; overflow: auto !important; }
+      main { overflow: visible !important; }
+    }
   </style>
 </head>
-<body>
-  <header><h1>官网文章转写</h1><a href="/" style="color:#2168a5;font-size:13px">返回工作台</a></header>
-  <button id="backToTop" type="button" aria-label="回到顶部" title="回到顶部">回到顶部 ↑</button>
-  <main>
-    <p class="muted">系统每 30 分钟读取 TopHub 各平台前五名热榜，每两小时扫描新华网、光明网和人民网近期官方新闻列表；匹配同一事件并确认官网原文后自动转写，稿件保存在待审核列表，不会自动发布。</p>
-    <form class="toolbar" id="sourceForm"><input id="sourceName" placeholder="来源名称，如新华社" required><input id="feedUrl" class="feed" type="url" placeholder="HTTPS RSS / Atom 订阅地址" required><select id="contentType" aria-label="转写类型"><option value="article">文章</option><option value="micro_headline">微头条</option></select><button class="primary" type="submit">添加订阅</button><button type="button" id="discoverButton">自动发现官网</button><button type="button" id="scanButton">立即检查</button></form>
-    <div id="message" role="status"></div>
-    <div class="layout"><section><h2>订阅来源</h2><div class="sources" id="sources"></div></section><section><div class="item-head"><h2>文章队列</h2><div class="queue-tools"><select id="contentFilter" aria-label="筛选内容类型"><option value="all">全部类型</option><option value="article">文章</option><option value="micro_headline">微头条</option></select><button id="reloadButton" type="button">刷新列表</button></div></div><div class="items" id="items"></div></section></div>
+<body class="text-[var(--foreground)] antialiased min-h-screen lg:h-screen lg:overflow-hidden flex flex-col">
+
+  <!-- 统一顶部导航栏（云青玉 × 统一松石青） -->
+  <header class="h-[52px] border-b border-[var(--border)] bg-[var(--card)]/90 backdrop-blur-md px-4 flex items-center justify-between gap-3 shrink-0 z-30">
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="flex items-center gap-2 shrink-0">
+        <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-teal-500 to-teal-700 text-white shadow-sm flex items-center justify-center font-extrabold text-sm">头</div>
+        <span class="text-sm font-bold tracking-tight whitespace-nowrap">智写头条</span>
+      </div>
+      <nav class="inline-flex p-0.5 rounded-lg bg-[var(--content)] border border-[var(--border)] text-xs gap-0.5 shrink-0">
+        <a href="/" class="seg-idle px-3 py-1 rounded-md whitespace-nowrap">创作工作台</a>
+        <a href="/official-watch" class="seg-active px-3 py-1 rounded-md whitespace-nowrap">官网文章转写</a>
+      </nav>
+    </div>
+
+    <!-- 精简遥测胶囊 -->
+    <div class="hidden xl:flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--primary-soft)]/75 border border-[var(--border)] text-xs text-[var(--muted-foreground)] whitespace-nowrap">
+      <span class="w-2 h-2 rounded-full bg-emerald-500" id="autoDot"></span>
+      <strong id="autoModeText" class="text-[var(--primary)] font-semibold">全自动 5 分钟</strong>
+      <span class="text-[var(--border)]">|</span>
+      <span>官媒池 <strong id="poolCountText" class="text-[var(--foreground)]">0</strong></span>
+      <span class="text-[var(--border)]">|</span>
+      <span>今日 <strong id="dailyQuotaText" class="text-[var(--foreground)]">0/15</strong></span>
+      <span class="text-[var(--border)]">|</span>
+      <span id="scanTimeText">加载中</span>
+    </div>
+
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button type="button" id="scanBtn" onclick="scanNow(false)" class="btn-primary h-8 px-3 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap">立即巡检</button>
+      <button type="button" id="toggleAutoBtn" onclick="toggleAutoPanel()" class="btn-secondary h-8 px-2.5 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap">全自动策略 ▾</button>
+      <button type="button" id="toggleIntakeBtn" onclick="toggleIntakePanel()" class="btn-secondary h-8 px-2.5 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap">+ 直投/RSS ▾</button>
+      <button type="button" id="discoverBtn" onclick="discoverSources()" class="hidden sm:inline-flex btn-secondary h-8 px-2.5 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap">自动发现源</button>
+    </div>
+  </header>
+
+  <!-- 实时后台巡检进度条（仅运行中出现） -->
+  <div id="liveRunBanner" class="hidden px-4 py-2 bg-[var(--content)] border-b border-[var(--border)] flex items-center justify-between text-xs shrink-0">
+    <div class="flex items-center gap-2">
+      <span class="w-2 h-2 rounded-full bg-[var(--primary)] animate-ping"></span>
+      <span id="liveRunText" class="font-medium">正在实时巡检与全自动转写...</span>
+    </div>
+    <span class="text-[var(--muted-foreground)]">自动同步中</span>
+  </div>
+
+  <!-- 折叠：全自动巡检策略 -->
+  <section id="autoSettingsPanel" class="hidden border-b border-[var(--border)] bg-[var(--card)] px-5 py-3.5 space-y-2.5 text-xs shrink-0">
+    <div class="max-w-6xl mx-auto space-y-2.5">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <span class="font-bold">实时全自动采编策略（改动即保存）</span>
+        <span id="matchStatsText" class="text-[var(--muted-foreground)]">--</span>
+      </div>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5 items-center">
+        <label class="flex items-center gap-2 p-2 rounded-lg bg-[var(--content)] border border-[var(--border)] cursor-pointer">
+          <input type="checkbox" id="cfgAutoEnabled" class="accent-[var(--primary)]">
+          <span class="font-medium">启用定时巡检</span>
+        </label>
+        <div class="flex items-center justify-between p-2 rounded-lg bg-[var(--content)] border border-[var(--border)] gap-2">
+          <span class="text-[var(--muted-foreground)]">频率</span>
+          <select id="cfgScanInterval" class="bg-[var(--card)] border border-[var(--border)] rounded px-2 py-0.5">
+            <option value="3">每 3 分钟</option>
+            <option value="5">每 5 分钟</option>
+            <option value="10">每 10 分钟</option>
+            <option value="15">每 15 分钟</option>
+            <option value="30">每 30 分钟</option>
+          </select>
+        </div>
+        <div class="flex items-center justify-between p-2 rounded-lg bg-[var(--content)] border border-[var(--border)] gap-2">
+          <span class="text-[var(--muted-foreground)]">单轮上限</span>
+          <select id="cfgMaxPerScan" class="bg-[var(--card)] border border-[var(--border)] rounded px-2 py-0.5">
+            <option value="1">1 篇</option>
+            <option value="3">3 篇</option>
+            <option value="5">5 篇</option>
+          </select>
+        </div>
+        <div class="flex items-center justify-between p-2 rounded-lg bg-[var(--content)] border border-[var(--border)] gap-2">
+          <span class="text-[var(--muted-foreground)]">每日上限</span>
+          <select id="cfgDailyCap" class="bg-[var(--card)] border border-[var(--border)] rounded px-2 py-0.5">
+            <option value="10">10 篇</option>
+            <option value="15">15 篇</option>
+            <option value="30">30 篇</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-3 pt-0.5">
+        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="cfgAutoDirectOfficial" class="accent-[var(--primary)]"> 无热榜时 AI 直选重大官媒首发</label>
+        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="cfgAutoAuditBoost" class="accent-[var(--primary)]"> 成稿后自动 90 分质检提分</label>
+        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="cfgAutoAttachImages" class="accent-[var(--primary)]"> 自动真实配图</label>
+        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="cfgAutoRewriteRss" class="accent-[var(--primary)]"> RSS 新增自动成稿</label>
+      </div>
+    </div>
+  </section>
+
+  <!-- 折叠：链接直投 / RSS 订阅面板 -->
+  <section id="intakePanel" class="hidden border-b border-[var(--border)] bg-[var(--card)] px-5 py-3.5 text-xs shrink-0">
+    <div class="max-w-6xl mx-auto space-y-2.5">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <div class="inline-flex p-0.5 rounded-lg bg-[var(--content)] border border-[var(--border)] gap-0.5">
+          <button type="button" class="seg-active px-2.5 py-1 rounded-md cursor-pointer" id="tabIntakeUrl" onclick="setIntakeMode('url')">直投官媒原文链接</button>
+          <button type="button" class="seg-idle px-2.5 py-1 rounded-md cursor-pointer" id="tabIntakeRss" onclick="setIntakeMode('rss')">官号 RSS / RSSHub 网关</button>
+        </div>
+        <span id="intakeHint" class="text-[var(--muted-foreground)]">支持粘贴新华社、人民网、央视网、光明网、gov.cn 链接直接入列转写</span>
+      </div>
+
+      <form id="urlIntakeForm" class="flex flex-wrap gap-2">
+        <input id="directUrl" type="url" placeholder="粘贴白名单官方媒体文章链接，如 https://www.news.cn/..." required class="flex-1 min-w-[240px] h-9 px-3 rounded-lg border border-[var(--border)] bg-[var(--content)]" />
+        <select id="directType" class="h-9 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--card)]">
+          <option value="article">长图文文章</option>
+          <option value="micro_headline">微头条短讯</option>
+        </select>
+        <button id="directSubmitBtn" type="submit" class="btn-primary h-9 px-4 rounded-lg font-semibold cursor-pointer">抓写加入队列</button>
+      </form>
+
+      <div id="rssIntakeBox" class="hidden space-y-2">
+        <form id="sourceForm" class="flex flex-wrap gap-2">
+          <select id="sourcePlatform" class="h-9 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--card)]">
+            <option value="weibo">微博官微</option>
+            <option value="weixin">微信公众号</option>
+            <option value="bilibili">B站官号</option>
+            <option value="toutiao">今日头条号</option>
+            <option value="thepaper">澎湃政务号</option>
+            <option value="zhihu">知乎官号</option>
+            <option value="official">官网主站 RSS</option>
+          </select>
+          <input id="sourceName" type="text" placeholder="官号名称" required class="w-40 h-9 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--content)]" />
+          <input id="feedUrl" type="url" placeholder="RSS 或 RSSHub 地址" required class="flex-1 min-w-[220px] h-9 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--content)]" />
+          <select id="contentType" class="h-9 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--card)]">
+            <option value="article">长图文文章</option>
+            <option value="micro_headline">微头条短讯</option>
+          </select>
+          <button type="submit" class="btn-primary h-9 px-3.5 rounded-lg font-semibold cursor-pointer">添加订阅</button>
+        </form>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-dashed border-[var(--border)]">
+          <div class="flex items-center gap-1.5 flex-wrap text-[11px] text-[var(--muted-foreground)]">
+            <span>受信任网关：</span>
+            <span id="gatewayChipsContainer" class="inline-flex gap-1.5 flex-wrap"></span>
+          </div>
+          <form id="gatewayForm" class="flex gap-1.5">
+            <input id="gatewayOriginInput" type="url" placeholder="新增 HTTPS 网关" required class="w-48 h-7 px-2 rounded border border-[var(--border)] bg-[var(--content)] text-[11px]" />
+            <button type="submit" class="btn-secondary h-7 px-2.5 rounded text-[11px] cursor-pointer">添加网关</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 主工作区：左队列/原文池 + 右进度条成文审校 -->
+  <main class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden w-full">
+
+    <!-- 左侧队列/官媒原文池/信源栏 -->
+    <aside class="w-full lg:w-[320px] xl:w-[348px] shrink-0 border-b lg:border-b-0 lg:border-r border-[var(--border)] bg-[var(--card)]/90 backdrop-blur-sm flex flex-col min-h-0 max-h-[420px] lg:max-h-none">
+      <div class="p-2.5 border-b border-[var(--border)] space-y-2 shrink-0">
+        <div class="grid grid-cols-3 gap-0.5 p-0.5 rounded-lg bg-[var(--content)] border border-[var(--border)] text-xs">
+          <button type="button" id="railTabQueue" onclick="switchRailTab('queue')" class="seg-active py-1.5 rounded-md cursor-pointer truncate px-1">
+            队列 <span id="queueTabCount" class="text-[10px] opacity-70">(0)</span>
+          </button>
+          <button type="button" id="railTabPool" onclick="switchRailTab('pool')" class="seg-idle py-1.5 rounded-md cursor-pointer truncate px-1">
+            官媒池 <span id="poolTabCount" class="text-[10px] opacity-70">(0)</span>
+          </button>
+          <button type="button" id="railTabSources" onclick="switchRailTab('sources')" class="seg-idle py-1.5 rounded-md cursor-pointer truncate px-1">
+            信源 <span id="sourcesTabCount" class="text-[10px] opacity-70">(0)</span>
+          </button>
+        </div>
+
+        <div id="queueFilterPanel" class="space-y-1.5">
+          <div class="flex gap-1.5">
+            <input id="searchInput" name="ow_queue_filter_nofill" autocomplete="one-time-code" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" readonly type="search" placeholder="搜索标题、热榜、信源..." class="flex-1 min-w-0 h-8 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs" />
+            <select id="typeFilter" class="h-8 px-2 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs">
+              <option value="all">全部</option>
+              <option value="article">长图文</option>
+              <option value="micro_headline">微头条</option>
+            </select>
+          </div>
+          <div id="statusFilterPills" class="flex flex-wrap items-center gap-1 text-[11px]">
+            <button type="button" class="pill-filter px-2 py-0.5 rounded-md font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] shadow-sm cursor-pointer whitespace-nowrap" data-status="all">全部</button>
+            <button type="button" class="pill-filter px-2 py-0.5 rounded-md bg-[var(--content)] text-[var(--muted-foreground)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary)] cursor-pointer whitespace-nowrap" data-status="pending_review">待审核</button>
+            <button type="button" class="pill-filter px-2 py-0.5 rounded-md bg-[var(--content)] text-[var(--muted-foreground)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary)] cursor-pointer whitespace-nowrap" data-status="attention">处理/失败</button>
+            <button type="button" class="pill-filter px-2 py-0.5 rounded-md bg-[var(--content)] text-[var(--muted-foreground)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary)] cursor-pointer whitespace-nowrap" data-status="approved">已采用</button>
+            <button type="button" class="pill-filter px-2 py-0.5 rounded-md bg-[var(--content)] text-[var(--muted-foreground)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary)] cursor-pointer whitespace-nowrap" data-status="archived">归档</button>
+          </div>
+        </div>
+
+        <div id="poolFilterPanel" class="hidden space-y-1.5">
+          <div class="flex gap-1.5">
+            <input id="poolSearchInput" name="ow_pool_filter_nofill" autocomplete="one-time-code" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" readonly type="search" placeholder="检索近期官媒文章..." class="flex-1 min-w-0 h-8 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs" />
+            <button type="button" id="refreshPoolBtn" onclick="scanNow(true)" class="btn-secondary h-8 px-2.5 rounded-lg text-xs cursor-pointer whitespace-nowrap">拉取</button>
+          </div>
+          <div id="poolSourcePills" class="flex flex-wrap items-center gap-1 text-[11px]">
+            <button type="button" class="pill-filter px-2 py-0.5 rounded-md font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] shadow-sm cursor-pointer whitespace-nowrap" data-source="all">全部</button>
+            <button type="button" class="pill-filter px-2 py-0.5 rounded-md bg-[var(--content)] text-[var(--muted-foreground)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary)] cursor-pointer whitespace-nowrap" data-source="央视网">央视网</button>
+            <button type="button" class="pill-filter px-2 py-0.5 rounded-md bg-[var(--content)] text-[var(--muted-foreground)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary)] cursor-pointer whitespace-nowrap" data-source="新华网">新华网</button>
+            <button type="button" class="pill-filter px-2 py-0.5 rounded-md bg-[var(--content)] text-[var(--muted-foreground)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary)] cursor-pointer whitespace-nowrap" data-source="中国新闻网">中新网</button>
+            <button type="button" class="pill-filter px-2 py-0.5 rounded-md bg-[var(--content)] text-[var(--muted-foreground)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary)] cursor-pointer whitespace-nowrap" data-source="光明网">光明网</button>
+            <button type="button" class="pill-filter px-2 py-0.5 rounded-md bg-[var(--content)] text-[var(--muted-foreground)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary)] cursor-pointer whitespace-nowrap" data-source="人民网">人民网</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="railList" class="flex-1 min-h-0 overflow-y-auto p-2 space-y-1.5">
+        <div class="py-10 text-center text-xs text-[var(--muted-foreground)]">正在加载监控队列...</div>
+      </div>
+
+      <div class="px-3 py-2 border-t border-[var(--border)] flex items-center justify-between text-[11px] text-[var(--muted-foreground)] shrink-0">
+        <span id="railFooterInfo">共 0 篇</span>
+        <div class="flex gap-1.5">
+          <button type="button" id="clearArchivedBtn" onclick="clearByStatus('archived')" class="hidden hover:text-[var(--danger)] cursor-pointer">清空归档</button>
+          <button type="button" id="clearErrorBtn" onclick="clearByStatus('error')" class="hidden hover:text-[var(--danger)] cursor-pointer">清理失败</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 右侧主画布（进度条 + 状态胶囊 + 居中审校阅读台） -->
+    <section class="flex-1 min-w-0 flex flex-col bg-transparent overflow-hidden" id="readerPane">
+      <div class="flex-1 flex items-center justify-center text-xs text-[var(--muted-foreground)]">
+        请从左侧选择一篇文章，或切到“官媒池”挑选官媒稿件一键转写。
+      </div>
+    </section>
   </main>
+
+  <!-- 胶囊详情抽屉（原文溯源 / 四维质检 / 原文配图） -->
+  <div id="watchDrawerBackdrop" onclick="if(event.target===this) closeWatchDrawer()" class="hidden fixed inset-0 z-40 bg-slate-900/35 backdrop-blur-[2px] flex justify-end">
+    <div class="w-full max-w-lg bg-[var(--card)] border-l border-[var(--border)] h-full flex flex-col shadow-2xl">
+      <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between gap-2 shrink-0">
+        <span id="watchDrawerTitle" class="text-sm font-bold text-[var(--primary)]">详情</span>
+        <button type="button" onclick="closeWatchDrawer()" class="btn-secondary h-7 px-2.5 rounded-md text-xs cursor-pointer">关闭 ✕</button>
+      </div>
+      <div id="watchDrawerBody" class="flex-1 overflow-y-auto p-5 space-y-4 text-xs"></div>
+    </div>
+  </div>
+
+  <div id="toast" style="position:fixed;bottom:22px;right:22px;z-index:9999;background:rgba(15,38,34,0.94);color:#ffffff;padding:9px 15px;border-radius:10px;font-size:12px;opacity:0;transform:translateY(64px);transition:all 0.22s ease;pointer-events:none;box-shadow:0 12px 24px -6px rgba(15,118,110,0.25);"></div>
+
   <script>
-    const request=async(path,options={})=>{const response=await fetch(path,{headers:{'Content-Type':'application/json'},...options});const data=await response.json();if(!response.ok)throw new Error(data.detail||'请求失败');return data;};
-    const esc=value=>String(value||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    const say=text=>{document.getElementById('message').textContent=text;};
-    let cachedQueueItems = [];
-    async function load(){const [sources,items,status]=await Promise.all([request('/api/official-watch/sources'),request('/api/official-watch/items'),request('/api/official-watch/status')]);const last=status.last_result;cachedQueueItems=items.items;document.getElementById('message').textContent=last?`最近检查 ${new Date(status.last_scan).toLocaleString()}：TopHub ${last.hot_topics||0} 条高热，官网文章 ${last.official_articles||0} 篇，匹配 ${last.matched||0} 篇，自动转写 ${last.rewritten||0} 篇${last.errors?.length?`；异常 ${last.errors.length} 项`:''}`:'等待首次 TopHub / 官网扫描';const managed=(status.automated_sources||[]).map(s=>`<div class="source"><div><strong>${esc(s.name)} · 自动监控</strong><br><small>${esc(s.source_url)}</small></div></div>`);const custom=sources.sources.map(s=>`<div class="source"><div><strong>${esc(s.name)} · RSS</strong><br><small>${esc(s.feed_url)}</small></div><button class="danger" data-delete="${esc(s.id)}">删除</button></div>`);document.getElementById('sources').innerHTML=[...managed,...custom].join('')||'<div class="empty">暂无官网来源</div>';renderQueueItems(items.items);}
-    function renderQueueItems(items){const filter=document.getElementById('contentFilter').value;const visibleItems=items.filter(i=>filter==='all'||(i.content_type||'article')===filter);document.getElementById('items').innerHTML=visibleItems.length?visibleItems.map(i=>`<article class="item"><div class="item-head"><h3>${esc(i.title||i.source_title)}</h3><div class="queue-actions"><span class="status ${esc(i.status)}">${i.status==='pending_review'?'待审核':i.status==='processing'?'转写中':i.status==='error'?'转写失败':'待确认'}</span>${i.status==='pending_review'&&i.content?`${i.content_type==='article'?`<button class="copy-draft" data-copy="${esc(i.id)}" data-copy-part="title">复制标题</button>`:''}<button class="copy-draft" data-copy="${esc(i.id)}" data-copy-part="body">复制正文</button>`:''}</div></div><div class="muted">${esc(i.source_name)} · ${esc(i.published_at||i.created_at)} · ${i.content_type==='micro_headline'?'微头条':'文章'}</div>${i.hot_topic?`<div class="muted">TopHub ${esc(i.hot_platform)} 第 ${esc(i.hot_rank)} 名 · ${esc(i.hot_value)} · ${esc(i.hot_topic)}</div>`:''}<a href="${esc(i.source_url)}" target="_blank" rel="noopener">查看原文</a>${i.status==='pending_rewrite'||i.status==='error'?`<p>${i.status==='error'?esc(i.error):'确认后抓取正文并发送到已配置的 AI 服务'}</p><button class="primary" data-rewrite="${esc(i.id)}">${i.status==='error'?'重试转写':'确认转写'}</button>`:`<p>${esc(i.content||'')}</p>`}</article>`).join(''):`<div class="empty">${items.length?'没有符合此类型的稿件':'暂无匹配的官网文章'}</div>`;}
-    // The publisher uses separate title and body fields, so copy them independently.
-    function formatDraftHtml(title,content,includeTitle=false){
-      const escapeHtml=value=>String(value||'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-      const inline=value=>escapeHtml(value).replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/`([^`]+)`/g,'<code>$1</code>');
-      const blocks=String(content||'').trim().split(/\n\s*\n/).filter(Boolean).map(block=>{
-        const text=block.trim();
-        if(/^>\s?/.test(text))return `<blockquote style="margin:18px 0 0;padding:10px 14px;border-left:3px solid #177a58;background:#f3f7f5;color:#52615a;line-height:1.75;">${inline(text.replace(/^>\s?/,''))}</blockquote>`;
-        if(/^#{1,3}\s+/.test(text))return `<h2 style="margin:24px 0 12px;font-size:18px;line-height:1.5;font-weight:700;">${inline(text.replace(/^#{1,3}\s+/,''))}</h2>`;
-        if(/^【[^】]+】$/.test(text))return `<h2 style="margin:24px 0 12px;font-size:17px;line-height:1.5;font-weight:700;">${inline(text)}</h2>`;
-        const lines=text.split('\n');
-        if(lines.every(line=>/^\s*[-*]\s+/.test(line)))return `<ul style="margin:0 0 18px;padding-left:1.5em;line-height:1.85;">${lines.map(line=>`<li style="margin:0 0 6px;">${inline(line.replace(/^\s*[-*]\s+/,''))}</li>`).join('')}</ul>`;
-        return `<p style="margin:0 0 18px;line-height:1.85;font-size:16px;">${lines.map(inline).join('<br>')}</p>`;
-      }).join('');
-      const titleBlock=includeTitle?`<p style="margin:0 0 22px;font-family:Arial,'Microsoft YaHei',sans-serif;font-size:22px;line-height:1.5;font-weight:700;color:#222b26;">${escapeHtml(title)}</p>`:'';
-      return `${titleBlock}<div style="font-family:Arial,'Microsoft YaHei',sans-serif;color:#222b26;">${blocks}</div>`;
+    const STATE = {
+      sources: [],
+      items: [],
+      watchState: {},
+      selectedId: null,
+      railTab: "queue",
+      statusFilter: "all",
+      typeFilter: "all",
+      searchQuery: "",
+      poolSourceFilter: "all",
+      poolSearchQuery: "",
+      busyItemIds: new Set(),
+      scanning: false,
+      drawerKind: null, // 'provenance' | 'audit' | 'images' | null
+    };
+
+    const STATUS_META = {
+      pending_review: { label: "待审核", cls: "text-[var(--warning)] bg-[var(--warning-soft)]" },
+      approved: { label: "已采用", cls: "text-[var(--success)] bg-[var(--success-soft)]" },
+      processing: { label: "转写中", cls: "text-[var(--primary)] bg-[var(--primary-soft)]" },
+      pending_rewrite: { label: "待确认", cls: "text-[var(--muted-foreground)] bg-[var(--content)]" },
+      error: { label: "失败", cls: "text-[var(--danger)] bg-[var(--danger-soft)]" },
+      archived: { label: "已归档", cls: "text-[var(--muted-foreground)] bg-[var(--content)]" }
+    };
+
+    const esc = (v) => String(v ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[m]));
+    const safeUrl = (u) => (/^(?:https?:\/\/|\/storage\/images\/)/i.test(String(u || "").trim()) ? String(u).trim() : "#");
+    const safeImgUrl = (u) => (/^(?:https?:\/\/|\/storage\/images\/)/i.test(String(u || "").trim()) ? String(u).trim() : "");
+    const cleanSourceNote = (note) => String(note || "").trim().replace(/^>\s*/gm, "");
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      if (!el) return;
+      el.textContent = msg;
+      el.style.opacity = "1";
+      el.style.transform = "translateY(0)";
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transform = "translateY(64px)";
+      }, 2800);
     }
-    function formatDraftText(title,content){return `${title}\n\n${String(content||'').replace(/^#{1,3}\s+/gm,'').replace(/^>\s?/gm,'').replace(/\*\*([^*]+)\*\*/g,'$1')}`;}
-    async function copyDraft(id,button,part){
-      const draft=cachedQueueItems.find(item=>item.id===id);if(!draft?.content)return;
-      const title=draft.title||draft.source_title;const isTitle=part==='title';
-      const html=isTitle?`<p style="margin:0;font-family:Arial,'Microsoft YaHei',sans-serif;font-size:18px;line-height:1.5;font-weight:700;">${esc(title)}</p>`:formatDraftHtml(title,draft.content,false);
-      const plain=isTitle?title:formatDraftText('',draft.content).trim();
-      try{
-        if(!navigator.clipboard?.write||!window.ClipboardItem)throw new Error('rich clipboard unavailable');
-        await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([plain],{type:'text/plain'})})]);
-      }catch{
-        const node=document.createElement('div');node.contentEditable='true';node.style.cssText='position:fixed;left:-9999px;top:0;';node.innerHTML=html;document.body.appendChild(node);
-        const selection=window.getSelection();const range=document.createRange();range.selectNodeContents(node);selection.removeAllRanges();selection.addRange(range);
-        const copied=document.execCommand('copy');selection.removeAllRanges();node.remove();if(!copied){say('复制失败，请选择正文后手动复制');return;}
+
+    function parsePublishMeta(iso) {
+      if (!iso) return { empty: true, text: "--", full: "--" };
+      const raw = String(iso).trim();
+      const dayMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:T00:00:00(?:Z|[+-]\d{2}:?\d{2})?)?$/i);
+      if (dayMatch) return { empty: false, text: `${dayMatch[2]}-${dayMatch[3]}`, full: `${dayMatch[1]}/${dayMatch[2]}/${dayMatch[3]}` };
+      return { empty: false, text: formatTime(raw), full: formatFullDate(raw) };
+    }
+
+    function formatTime(iso) {
+      if (!iso) return "--";
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return String(iso).slice(0, 16);
+      const now = new Date();
+      const diffMin = Math.round((now - d) / 60000);
+      const hhmm = d.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false });
+      const md = `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      if (diffMin >= 0 && diffMin < 60) return `${Math.max(1, diffMin)}分钟前`;
+      if (now.toDateString() === d.toDateString()) return `今天 ${hhmm}`;
+      return `${md} ${hhmm}`;
+    }
+
+    function formatFullDate(iso) {
+      if (!iso) return "--";
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return String(iso);
+      return d.toLocaleString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
+    }
+
+    const PLATFORM_LABELS = { official: "官网主站", weibo: "微博官微", weixin: "微信公众号", bilibili: "B站官号", toutiao: "今日头条号", thepaper: "澎湃政务号", zhihu: "知乎官号", custom: "RSS 网关" };
+    const PLATFORM_ROUTE_HINTS = {
+      weibo: "/weibo/user/<微博UID>", weixin: "/wechat/mp/msgalbum/<专辑ID>", bilibili: "/bilibili/user/dynamic/<UID>",
+      toutiao: "/toutiao/user/token/<Token>", thepaper: "/thepaper/list/<频道ID>", zhihu: "/zhihu/people/activities/<ID>",
+      official: "https://www.news.cn/.../rss.xml"
+    };
+
+    function toggleAutoPanel() {
+      const p = document.getElementById("autoSettingsPanel");
+      const btn = document.getElementById("toggleAutoBtn");
+      const hidden = p.classList.toggle("hidden");
+      if (btn) btn.textContent = hidden ? "全自动策略 ▾" : "全自动策略 ▴";
+    }
+
+    function toggleIntakePanel() {
+      const p = document.getElementById("intakePanel");
+      const btn = document.getElementById("toggleIntakeBtn");
+      const hidden = p.classList.toggle("hidden");
+      if (btn) btn.textContent = hidden ? "+ 直投/RSS ▾" : "+ 直投/RSS ▴";
+    }
+
+    function setIntakeMode(mode) {
+      const isUrl = mode === "url";
+      document.getElementById("tabIntakeUrl").className = `${isUrl ? "seg-active" : "seg-idle"} px-2.5 py-1 rounded-md cursor-pointer`;
+      document.getElementById("tabIntakeRss").className = `${!isUrl ? "seg-active" : "seg-idle"} px-2.5 py-1 rounded-md cursor-pointer`;
+      document.getElementById("urlIntakeForm").classList.toggle("hidden", !isUrl);
+      document.getElementById("rssIntakeBox").classList.toggle("hidden", isUrl);
+    }
+
+    function inlineFormat(escapedLine) { return escapedLine.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>"); }
+    function normalizeSectionHeadings(text) {
+      return String(text || "").replace(/\r\n/g, "\n").replace(/(^|\n)(#{2,3}\s+[^\n]+|【[^】\n]{2,36}】)\n(?!\n)/g, "$1$2\n\n");
+    }
+
+    function renderPreviewHtml(item) {
+      const fullText = normalizeSectionHeadings([item.content || "", item.source_note || ""].filter(Boolean).join("\n\n").trim());
+      const blocks = fullText.split(/\n{2,}/).map(b => b.trim()).filter(Boolean);
+      if (!blocks.length) return "";
+      const IMG_RE = /!\[([^\]]*)\]\((https?:\/\/[^\s)]+|\/storage\/images\/[^\s)]+)\)/g;
+      let bodyIdx = 0;
+      const html = [];
+      for (const block of blocks) {
+        const imgs = [...block.matchAll(IMG_RE)].map(m => ({ cap: m[1] || "新闻配图", url: safeImgUrl(m[2]) })).filter(x => x.url);
+        const textOnly = block.replace(IMG_RE, "").replace(/\*[^*\n]{0,120}\*/g, "").trim();
+        if (textOnly) {
+          if (/^(?:##|###)\s+/.test(textOnly)) {
+            html.push(`<h2 class="article-h2">${esc(textOnly.replace(/^#{2,3}\s+/, ""))}</h2>`);
+          } else {
+            const bracketMatch = textOnly.match(/^(?:【([^】]{2,36})】|\[([^\]\n]{2,36})\])$/);
+            if (bracketMatch) {
+              html.push(`<h2 class="article-h2">${esc(bracketMatch[1] || bracketMatch[2])}</h2>`);
+            } else if (textOnly.startsWith(">")) {
+              const quoteText = textOnly.split("\n").map(l => l.replace(/^>\s*/, "")).join("<br>");
+              html.push(`<blockquote class="article-quote">${inlineFormat(esc(quoteText)).replace(/&lt;br&gt;/g, "<br>")}</blockquote>`);
+            } else {
+              const safeBlock = inlineFormat(esc(textOnly)).replace(/\n/g, "<br>");
+              if (bodyIdx === 0 && (item.content_type || "article") !== "micro_headline") html.push(`<p class="article-lead">${safeBlock}</p>`);
+              else html.push(`<p>${safeBlock}</p>`);
+              bodyIdx += 1;
+            }
+          }
+        }
+        for (const img of imgs) html.push(`<figure class="article-figure"><img src="${esc(img.url)}" loading="lazy" alt="${esc(img.cap)}"><figcaption>${esc(img.cap)}</figcaption></figure>`);
       }
-      const old=button.textContent;button.textContent='已复制';say(isTitle?'标题已复制，粘贴到发布标题框':'排版正文已复制，粘贴到发布正文框');setTimeout(()=>{if(button.isConnected)button.textContent=old;},1600);
+      return html.join("");
     }
-    document.getElementById('sourceForm').addEventListener('submit',async e=>{e.preventDefault();try{await request('/api/official-watch/sources',{method:'POST',body:JSON.stringify({name:document.getElementById('sourceName').value,feed_url:document.getElementById('feedUrl').value,content_type:document.getElementById('contentType').value})});e.target.reset();say('订阅已添加');await load();}catch(err){say(err.message);}});
-    document.getElementById('discoverButton').addEventListener('click',async e=>{e.target.disabled=true;e.target.textContent='检查中…';say('正在检查白名单官网是否公开 RSS / Atom 订阅');try{const r=await request('/api/official-watch/discover',{method:'POST'});say(`已检查 ${r.checked} 个官网，发现 ${r.found} 个可用订阅，新增 ${r.added.length} 个${r.errors.length?`，${r.errors.length} 个官网暂时无法访问`:''}`);await load();}catch(err){say(err.message);}finally{e.target.disabled=false;e.target.textContent='自动发现官网';}});
-    document.getElementById('scanButton').addEventListener('click',async e=>{e.target.disabled=true;try{const r=await request('/api/official-watch/scan',{method:'POST'});const h=r.hot_topics||{};const errors=[...(h.errors||[]),...((r.feeds?.errors||[]).map(x=>`${x.source}: ${x.error}`))];say(`检查完成：TopHub ${h.hot_topics||0} 条高热，官网文章 ${h.official_articles||0} 篇，匹配 ${h.matched||0} 篇，转写 ${h.rewritten||0} 篇${errors.length?`。异常：${errors.join('；')}`:''}`);await load();}catch(err){say(err.message);}finally{e.target.disabled=false;}});
-    document.getElementById('contentFilter').addEventListener('change',()=>load().catch(e=>say(e.message)));
-    document.getElementById('reloadButton').addEventListener('click',async e=>{const button=e.currentTarget;button.disabled=true;button.textContent='刷新中…';say('正在刷新文章队列');try{await load();say(`列表已刷新，共 ${document.querySelectorAll('#items > .item').length} 篇${document.getElementById('contentFilter').value==='all'?'':'（当前筛选结果）'}`);}catch(err){say(`刷新失败：${err.message}`);}finally{button.disabled=false;button.textContent='刷新列表';}});
-    document.getElementById('sources').addEventListener('click',async e=>{if(!e.target.dataset.delete)return;try{await request(`/api/official-watch/sources/${e.target.dataset.delete}`,{method:'DELETE'});await load();}catch(err){say(err.message);}});
-    document.getElementById('items').addEventListener('click',e=>{const button=e.target.closest('[data-copy]');if(button)copyDraft(button.dataset.copy,button,button.dataset.copyPart);});
-    document.getElementById('items').addEventListener('click',async e=>{const id=e.target.dataset.rewrite;if(!id)return;e.target.disabled=true;try{await request(`/api/official-watch/items/${id}/rewrite`,{method:'POST'});say('转写完成，已加入待审核稿');await load();}catch(err){say(err.message);e.target.disabled=false;}});
-    const backToTop=document.getElementById('backToTop');
-    const updateBackToTop=()=>backToTop.classList.toggle('visible',window.scrollY>240);
-    window.addEventListener('scroll',updateBackToTop,{passive:true});
-    backToTop.addEventListener('click',()=>window.scrollTo({top:0,behavior:'smooth'}));
-    updateBackToTop();
-    load().catch(e=>say(e.message));setInterval(()=>load().catch(()=>{}),30000);
+
+    function formatDraftHtml(item) {
+      const blocks = normalizeSectionHeadings(item.content || "").split(/\n{2,}/).map(b => b.trim()).filter(Boolean);
+      const IMG_RE = /!\[([^\]]*)\]\((https?:\/\/[^\s)]+|\/storage\/images\/[^\s)]+)\)/g;
+      const htmlBlocks = [];
+      for (const b of blocks) {
+        const imgs = [...b.matchAll(IMG_RE)].map(m => ({ cap: m[1] || "新闻配图", url: safeImgUrl(m[2]) })).filter(x => x.url);
+        const textOnly = b.replace(IMG_RE, "").replace(/\*[^*\n]{0,120}\*/g, "").trim();
+        if (textOnly) {
+          if (/^(?:##|###)\s+/.test(textOnly)) {
+            htmlBlocks.push(`<h2 style="font-size:18px;font-weight:bold;color:#111827;margin:22px 0 10px;border-left:4px solid #dc2626;padding-left:10px;">${esc(textOnly.replace(/^#{2,3}\s+/, ""))}</h2>`);
+          } else {
+            const bracketMatch = textOnly.match(/^(?:【([^】]{2,36})】|\[([^\]\n]{2,36})\])$/);
+            if (bracketMatch) {
+              htmlBlocks.push(`<h2 style="font-size:18px;font-weight:bold;color:#111827;margin:22px 0 10px;border-left:4px solid #dc2626;padding-left:10px;">${esc(bracketMatch[1] || bracketMatch[2])}</h2>`);
+            } else if (textOnly.startsWith(">")) {
+              htmlBlocks.push(`<blockquote style="border-left:3px solid #dc2626;padding-left:10px;color:#475569;margin:12px 0;">${esc(textOnly.replace(/^>\s*/gm, "")).replace(/\n/g, "<br>")}</blockquote>`);
+            } else {
+              htmlBlocks.push(`<p style="font-size:16px;line-height:1.85;color:#1f2937;margin:0 0 16px;">${inlineFormat(esc(textOnly)).replace(/\n/g, "<br>")}</p>`);
+            }
+          }
+        }
+        for (const img of imgs) {
+          const absUrl = img.url.startsWith("/") ? `${window.location.origin}${img.url}` : img.url;
+          htmlBlocks.push(`<p style="text-align:center;margin:14px 0;"><img src="${esc(absUrl)}" alt="${esc(img.cap)}" style="max-width:100%;height:auto;border-radius:6px;display:block;margin:0 auto;"></p>`);
+        }
+      }
+      const note = cleanSourceNote(item.source_note);
+      if (note && !(item.content || "").includes(note)) {
+        htmlBlocks.push(`<blockquote style="border-left:3px solid #dc2626;padding-left:10px;color:#475569;margin:18px 0 0;">${esc(note)}</blockquote>`);
+      }
+      return htmlBlocks.join("");
+    }
+
+    async function inlineSameOriginClipboardImages(html) {
+      if (!html || !html.includes("/storage/images/")) return html;
+      const box = document.createElement("div");
+      box.innerHTML = html;
+      const imgs = [...box.querySelectorAll("img")];
+      await Promise.all(imgs.map(async img => {
+        const src = img.getAttribute("src") || "";
+        let pathPart = src;
+        if (src.startsWith(window.location.origin)) pathPart = src.slice(window.location.origin.length);
+        if (!pathPart.startsWith("/storage/images/")) return;
+        try {
+          const resp = await fetch(pathPart);
+          if (!resp.ok) return;
+          const blob = await resp.blob();
+          if (blob.size > 2_500_000) return;
+          const dataUrl = await new Promise(resolve => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
+            reader.onerror = () => resolve("");
+            reader.readAsDataURL(blob);
+          });
+          if (dataUrl) img.setAttribute("src", dataUrl);
+        } catch (err) {}
+      }));
+      return box.innerHTML;
+    }
+
+    function formatDraftText(item) {
+      const body = (item.content || "").trim();
+      const note = cleanSourceNote(item.source_note);
+      return note && !body.includes(note) ? `${body}\n\n${note}` : body;
+    }
+
+    async function copyToClipboard({ text, html }) {
+      if (html) {
+        const box = document.createElement("div");
+        box.contentEditable = "true";
+        box.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0;";
+        box.innerHTML = html;
+        document.body.appendChild(box);
+        const sel = window.getSelection();
+        try {
+          const range = document.createRange();
+          range.selectNodeContents(box);
+          sel.removeAllRanges();
+          sel.addRange(range);
+          if (document.execCommand("copy")) return true;
+        } catch (err) {} finally {
+          if (sel) sel.removeAllRanges();
+          box.remove();
+        }
+      }
+      if (navigator.clipboard && window.isSecureContext && text) {
+        try { await navigator.clipboard.writeText(text); return true; } catch (err) {}
+      }
+      if (text) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0;";
+        document.body.appendChild(ta);
+        try { ta.select(); return document.execCommand("copy"); } finally { ta.remove(); }
+      }
+      return false;
+    }
+
+    async function copySelectedTitle() {
+      const item = getSelectedItem();
+      if (!item) return;
+      showToast((await copyToClipboard({ text: item.title || item.source_title || "" })) ? "已复制标题" : "复制失败");
+    }
+
+    async function copySelectedBody() {
+      const item = getSelectedItem();
+      if (!item || !item.content) return showToast("暂无正文内容");
+      const richHtml = await inlineSameOriginClipboardImages(formatDraftHtml(item));
+      const ok = await copyToClipboard({ text: formatDraftText(item), html: richHtml });
+      showToast(ok ? (item.content_type === "micro_headline" ? "已复制微头条" : "已复制排版正文（含配图与声明）") : "复制失败");
+    }
+
+    async function copyPlainText(text, label) {
+      showToast((await copyToClipboard({ text })) ? `已复制${label}` : "复制失败");
+    }
+
+    function getSelectedItem() { return STATE.items.find(i => i.id === STATE.selectedId) || null; }
+
+    function filteredItems() {
+      const kw = STATE.searchQuery.trim().toLowerCase();
+      return STATE.items.filter(item => {
+        if (STATE.typeFilter !== "all" && item.content_type !== STATE.typeFilter) return false;
+        if (STATE.statusFilter === "attention") {
+          if (!["pending_rewrite", "error", "processing"].includes(item.status)) return false;
+        } else if (STATE.statusFilter !== "all" && item.status !== STATE.statusFilter) return false;
+        if (kw) {
+          const hay = [item.title, item.source_title, item.source_name, item.hot_topic, item.hot_platform, (item.tags || []).join(" ")].join(" ").toLowerCase();
+          if (!hay.includes(kw)) return false;
+        }
+        return true;
+      });
+    }
+
+    function syncAutomationControls() {
+      const auto = STATE.watchState?.automation || {};
+      const run = STATE.watchState?.current_run || {};
+      const daily = STATE.watchState?.daily_auto_stats || {};
+      const enabled = auto.enabled !== false;
+
+      const dot = document.getElementById("autoDot");
+      const modeText = document.getElementById("autoModeText");
+      const dailyEl = document.getElementById("dailyQuotaText");
+      const liveBanner = document.getElementById("liveRunBanner");
+      const liveText = document.getElementById("liveRunText");
+
+      const isRunning = Boolean(run.running || STATE.scanning || STATE.items.some(i => i.status === "processing"));
+      if (dot) dot.className = isRunning ? "w-2 h-2 rounded-full bg-[var(--primary)] animate-ping" : (enabled ? "w-2 h-2 rounded-full bg-emerald-500" : "w-2 h-2 rounded-full bg-gray-400");
+      if (modeText) modeText.textContent = isRunning ? "实时巡检中" : (enabled ? `全自动 ${auto.scan_interval_minutes || 5} 分钟` : "巡检已暂停");
+      if (dailyEl) dailyEl.textContent = `${daily.count ?? 0}/${auto.daily_auto_cap ?? 15}`;
+
+      if (liveBanner && liveText) {
+        liveBanner.classList.toggle("hidden", !isRunning);
+        if (isRunning) liveText.textContent = run.detail || "后台正在全自动巡检官媒快讯池与热榜...";
+      }
+
+      const activeEl = document.activeElement;
+      if (!activeEl || !activeEl.closest("#autoSettingsPanel")) {
+        const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = Boolean(v); };
+        const setSel = (id, v) => { const el = document.getElementById(id); if (el && v != null) el.value = String(v); };
+        setChk("cfgAutoEnabled", enabled);
+        setSel("cfgScanInterval", auto.scan_interval_minutes || 5);
+        setSel("cfgMaxPerScan", auto.max_per_scan || 3);
+        setSel("cfgDailyCap", auto.daily_auto_cap || 15);
+        setChk("cfgAutoDirectOfficial", auto.auto_promote_direct_official !== false);
+        setChk("cfgAutoAuditBoost", auto.auto_audit_boost !== false);
+        setChk("cfgAutoAttachImages", auto.auto_attach_images !== false);
+        setChk("cfgAutoRewriteRss", auto.auto_rewrite_rss !== false);
+      }
+    }
+
+    async function saveAutomationSettings() {
+      const payload = {
+        enabled: Boolean(document.getElementById("cfgAutoEnabled")?.checked),
+        scan_interval_minutes: Number(document.getElementById("cfgScanInterval")?.value || 5),
+        sitemap_interval_minutes: Number(document.getElementById("cfgScanInterval")?.value || 5),
+        max_per_scan: Number(document.getElementById("cfgMaxPerScan")?.value || 3),
+        daily_auto_cap: Number(document.getElementById("cfgDailyCap")?.value || 15),
+        auto_promote_direct_official: Boolean(document.getElementById("cfgAutoDirectOfficial")?.checked),
+        auto_audit_boost: Boolean(document.getElementById("cfgAutoAuditBoost")?.checked),
+        auto_attach_images: Boolean(document.getElementById("cfgAutoAttachImages")?.checked),
+        auto_rewrite_rss: Boolean(document.getElementById("cfgAutoRewriteRss")?.checked),
+      };
+      try {
+        const res = await fetch("/api/official-watch/automation", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "保存失败");
+        STATE.watchState.automation = data;
+        syncAutomationControls();
+        showToast(data.enabled ? `全自动策略已更新（每 ${data.scan_interval_minutes} 分钟）` : "已暂停定时巡检");
+      } catch (err) {
+        showToast("保存失败：" + err.message);
+      }
+    }
+
+    function renderTelemetry() {
+      const st = STATE.watchState || {};
+      const last = st.last_result || {};
+      syncAutomationControls();
+      renderGatewayChips();
+      document.getElementById("scanTimeText").textContent = st.last_scan ? formatTime(st.last_scan) : "未运行";
+      const poolLen = Array.isArray(st.recent_official_articles) ? st.recent_official_articles.length : 0;
+      document.getElementById("poolCountText").textContent = `${poolLen} 篇`;
+      const matchEl = document.getElementById("matchStatsText");
+      if (matchEl) matchEl.textContent = st.last_result ? `热榜 ${last.hot_topics ?? 0} · 命中 ${last.matched ?? 0} · 直选 ${last.direct_picked ?? 0} · 成稿 ${last.rewritten ?? 0}` : "--";
+
+      document.getElementById("queueTabCount").textContent = `(${STATE.items.length})`;
+      document.getElementById("poolTabCount").textContent = `(${poolLen})`;
+      const autoCount = Array.isArray(st.automated_sources) ? st.automated_sources.length : 0;
+      document.getElementById("sourcesTabCount").textContent = `(${autoCount + STATE.sources.length})`;
+
+      document.getElementById("clearArchivedBtn").classList.toggle("hidden", !STATE.items.some(i => i.status === "archived") || STATE.railTab !== "queue");
+      document.getElementById("clearErrorBtn").classList.toggle("hidden", !STATE.items.some(i => i.status === "error") || STATE.railTab !== "queue");
+    }
+
+    function renderRail() {
+      renderTelemetry();
+      document.getElementById("railTabQueue").className = `${STATE.railTab === "queue" ? "seg-active" : "seg-idle"} py-1.5 rounded-md cursor-pointer truncate px-1`;
+      document.getElementById("railTabPool").className = `${STATE.railTab === "pool" ? "seg-active" : "seg-idle"} py-1.5 rounded-md cursor-pointer truncate px-1`;
+      document.getElementById("railTabSources").className = `${STATE.railTab === "sources" ? "seg-active" : "seg-idle"} py-1.5 rounded-md cursor-pointer truncate px-1`;
+      document.getElementById("queueFilterPanel").classList.toggle("hidden", STATE.railTab !== "queue");
+      document.getElementById("poolFilterPanel").classList.toggle("hidden", STATE.railTab !== "pool");
+
+      const container = document.getElementById("railList");
+      const footerInfo = document.getElementById("railFooterInfo");
+
+      if (STATE.railTab === "queue") {
+        const list = filteredItems();
+        footerInfo.textContent = `${list.length} / ${STATE.items.length} 篇`;
+        if (!list.length) {
+          container.innerHTML = `<div class="py-10 text-center text-xs text-[var(--muted-foreground)]">${STATE.items.length ? "暂无匹配稿件" : "队列为空，可点击立即巡检或从官媒池挑选"}</div>`;
+          return;
+        }
+        container.innerHTML = list.map(item => {
+          const meta = STATUS_META[item.status] || { label: item.status, cls: "bg-[var(--content)]" };
+          const active = item.id === STATE.selectedId ? "border-[var(--primary)] bg-[var(--primary-soft)]/70 ring-1 ring-[var(--primary)]/20" : "border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]";
+          const score = item.audit_result?.total_score;
+          return `
+            <button type="button" data-action="select-item" data-id="${esc(item.id)}" class="w-full text-left p-2.5 rounded-lg border ${active} space-y-1.5 cursor-pointer">
+              <div class="flex items-center justify-between text-[11px] text-[var(--muted-foreground)]">
+                <span class="font-semibold text-[var(--foreground)] truncate">${esc(item.source_name || "官方")}</span>
+                <span class="shrink-0">${esc(item.published_at ? parsePublishMeta(item.published_at).text : formatTime(item.updated_at || item.created_at))}</span>
+              </div>
+              <div class="text-xs font-semibold leading-snug line-clamp-2 text-[var(--foreground)]">${esc(item.title || item.source_title || "未命名稿件")}</div>
+              <div class="flex items-center gap-1.5 flex-wrap text-[10.5px]">
+                <span class="px-1.5 py-0.5 rounded font-semibold ${meta.cls}">${meta.label}</span>
+                ${score ? `<span class="px-1.5 py-0.5 rounded bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border)] font-semibold">${score}分</span>` : ""}
+                ${item.hot_platform ? `<span class="text-[var(--muted-foreground)] truncate">${esc(item.hot_platform)}#${esc(item.hot_rank || "")}</span>` : ""}
+              </div>
+            </button>
+          `;
+        }).join("");
+        return;
+      }
+
+      if (STATE.railTab === "pool") {
+        const pool = Array.isArray(STATE.watchState?.recent_official_articles) ? STATE.watchState.recent_official_articles : [];
+        const kw = STATE.poolSearchQuery.trim().toLowerCase();
+        const filtered = pool.filter(art => (STATE.poolSourceFilter === "all" || art.source_name === STATE.poolSourceFilter) && (!kw || `${art.title} ${art.source_name}`.toLowerCase().includes(kw)));
+        STATE._renderedPool = filtered.slice(0, 120);
+        footerInfo.textContent = `${filtered.length} / ${pool.length} 篇`;
+        if (!STATE._renderedPool.length) {
+          container.innerHTML = `<div class="py-10 text-center text-xs text-[var(--muted-foreground)]">官媒池暂无匹配条目</div>`;
+          return;
+        }
+        const urlMap = new Map(STATE.items.map(i => [i.source_url, i]));
+        container.innerHTML = STATE._renderedPool.map((art, idx) => {
+          const existing = urlMap.get(art.url);
+          const isBusy = STATE.busyItemIds.has(art.url);
+          const btn = existing
+            ? `<button type="button" class="btn-secondary px-2 py-0.5 rounded text-[11px] cursor-pointer" data-action="jump-existing" data-id="${esc(existing.id)}">查看稿件</button>`
+            : `<button type="button" class="btn-primary px-2.5 py-0.5 rounded text-[11px] font-semibold cursor-pointer" ${isBusy ? "disabled" : ""} data-action="enqueue-pool" data-idx="${idx}">${isBusy ? "转写中..." : "转写入列"}</button>`;
+          return `
+            <div class="p-2.5 rounded-lg border border-[var(--border)] hover:border-[var(--primary)] bg-[var(--card)] space-y-1.5">
+              <div class="flex items-center justify-between text-[11px] text-[var(--muted-foreground)]">
+                <span class="font-semibold text-[var(--primary)]">${esc(art.source_name || "官方")}</span>
+                <a href="${esc(safeUrl(art.url))}" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--primary)] hover:underline">原文 ↗</a>
+              </div>
+              <div class="text-xs font-semibold leading-snug line-clamp-2">${esc(art.title)}</div>
+              <div class="flex items-center justify-between text-[11px] text-[var(--muted-foreground)] pt-0.5">
+                <span>${art.published_at ? esc(parsePublishMeta(art.published_at).text) : "近期发布"}</span>
+                ${btn}
+              </div>
+            </div>
+          `;
+        }).join("");
+        return;
+      }
+
+      const autoSources = Array.isArray(STATE.watchState?.automated_sources) ? STATE.watchState.automated_sources : [];
+      const customSources = STATE.sources || [];
+      footerInfo.textContent = `内置 ${autoSources.length} · 自定义 ${customSources.length}`;
+      const autoHtml = autoSources.map(s => `
+        <div class="p-2.5 rounded-lg border border-[var(--border)] bg-[var(--card)] space-y-1 text-xs">
+          <div class="flex justify-between items-center"><span class="font-bold">${esc(s.name)}</span><span class="text-[11px] text-[var(--success)]">内置自动</span></div>
+          <div class="text-[11px] text-[var(--muted-foreground)] truncate">${esc(s.source_url)}</div>
+        </div>
+      `).join("");
+      const customHtml = customSources.map(s => `
+        <div class="p-2.5 rounded-lg border border-[var(--border)] bg-[var(--card)] space-y-1 text-xs">
+          <div class="flex justify-between items-center"><span class="font-bold">${esc(s.name)}</span><button type="button" data-action="remove-source" data-id="${esc(s.id)}" class="text-[11px] text-[var(--danger)] cursor-pointer">删除</button></div>
+          <div class="text-[11px] text-[var(--muted-foreground)] truncate">${esc(s.feed_url)}</div>
+        </div>
+      `).join("");
+      container.innerHTML = `${autoHtml}${customHtml}` || `<div class="py-10 text-center text-xs text-[var(--muted-foreground)]">暂无监控信源</div>`;
+    }
+
+    // 统一横向 5 步流水线进度条渲染
+    function renderWatchProgressBar(item, busy) {
+      const steps = ["采集原文", "改写初稿", "质检提分", "智能配图", "审校就绪"];
+      const hasDraft = Boolean((item.content || "").trim());
+      const hasAudit = Boolean(item.audit_result);
+      const hasImages = Boolean((item.images || []).length || /!\[[^\]]*\]\(/.test(item.content || ""));
+      let activeIdx = 0;
+      let doneCount = 1;
+      let statusLine = "已采集官媒原文";
+      let isError = item.status === "error";
+
+      if (busy || item.status === "processing") {
+        activeIdx = hasDraft ? (hasAudit ? 3 : 2) : 1;
+        doneCount = activeIdx;
+        statusLine = STATE.watchState?.current_run?.detail || "正在执行自动转写、90分质检与配图...";
+      } else if (isError) {
+        activeIdx = hasDraft ? 2 : 1;
+        doneCount = activeIdx;
+        statusLine = item.error || "转写或解析异常";
+      } else if (item.status === "pending_rewrite" && !hasDraft) {
+        activeIdx = 1;
+        doneCount = 1;
+        statusLine = "待确认开始转写（点击下方按钮或右上角重转）";
+      } else if (hasDraft) {
+        doneCount = 5;
+        activeIdx = 4;
+        statusLine = item.status === "approved"
+          ? "✅ 已标为采用"
+          : (hasAudit ? `✅ 已完成转写与质检（${item.audit_result.total_score}分${hasImages ? " · 已配图" : ""}）` : "✅ 初稿已就绪");
+      }
+
+      const pct = busy || item.status === "processing" ? Math.round(((doneCount + 0.5) / 5) * 100) : (doneCount === 5 ? 100 : Math.round((doneCount / 5) * 100));
+      return `
+        <div class="px-5 py-3 border-b border-[var(--border)] bg-gradient-to-r from-[var(--card)] via-[var(--card)] to-[var(--primary-soft)]/55 space-y-2 shrink-0">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="font-bold truncate ${isError ? "text-[var(--danger)]" : (doneCount === 5 ? "text-[var(--success)]" : "text-[var(--primary)]")}">${esc(statusLine)}</span>
+            <span class="font-mono font-bold shrink-0 ${isError ? "text-[var(--danger)]" : (doneCount === 5 ? "text-[var(--success)]" : "text-[var(--primary)]")}">${pct}%</span>
+          </div>
+          <div class="grid grid-cols-5 gap-1.5">
+            ${steps.map((label, idx) => {
+              const isDone = idx < doneCount && !(isError && idx === activeIdx);
+              const isAct = (busy || item.status === "processing") && idx === activeIdx;
+              const isErr = isError && idx === activeIdx;
+              const barCls = isErr ? "bg-[var(--danger)]" : (isDone ? "bg-[var(--success)]" : (isAct ? "bg-[var(--primary)] animate-pulse" : "bg-[var(--border)]"));
+              const txtCls = isErr ? "text-[var(--danger)] font-bold" : (isDone ? "text-[var(--success)] font-semibold" : (isAct ? "text-[var(--primary)] font-bold" : "text-[var(--muted-foreground)]"));
+              const mark = isErr ? "✕" : (isDone ? "✓" : (isAct ? "●" : `${idx + 1}.`));
+              return `
+                <div class="space-y-1 min-w-0">
+                  <div class="h-1.5 rounded-full ${barCls}"></div>
+                  <div class="text-[11px] ${txtCls} truncate">${mark} ${label}</div>
+                </div>`;
+            }).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderReader() {
+      const pane = document.getElementById("readerPane");
+      const item = getSelectedItem();
+      if (!item) {
+        pane.innerHTML = `<div class="flex-1 flex items-center justify-center text-xs text-[var(--muted-foreground)]">请从左侧“队列”选择一篇文章，或切到“官媒池”挑选稿件一键转写。</div>`;
+        return;
+      }
+
+      const busy = STATE.busyItemIds.has(item.id) || item.status === "processing";
+      const hasDraft = Boolean((item.content || "").trim());
+      const isMicro = item.content_type === "micro_headline";
+      const titles = Array.isArray(item.titles) && item.titles.length ? item.titles : (item.title ? [item.title] : []);
+      const audit = item.audit_result;
+      const safeImages = Array.isArray(item.source_images) ? item.source_images.map(safeImgUrl).filter(Boolean) : [];
+      const nextApproveStatus = item.status === "approved" ? "pending_review" : "approved";
+      const nextApproveLabel = item.status === "approved" ? "恢复待审核" : "标为已采用";
+      const altType = isMicro ? "article" : "micro_headline";
+      const altTypeLabel = altType === "micro_headline" ? "转微头条" : "转长图文";
+
+      pane.innerHTML = `
+        ${renderWatchProgressBar(item, busy)}
+
+        <!-- 轻量胶囊栏 + 核心操作按钮 -->
+        <div class="px-5 py-2 border-b border-[var(--border)] bg-[var(--card)]/75 backdrop-blur-sm flex flex-wrap items-center justify-between gap-2 shrink-0 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" data-action="open-drawer" data-drawer="provenance" class="px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] hover:bg-[var(--primary-soft)]/60 hover:text-[var(--primary)] cursor-pointer font-medium">
+              🏛️ ${esc(item.source_name || "官方溯源")} ›
+            </button>
+            <button type="button" data-action="open-drawer" data-drawer="audit" class="px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] hover:bg-[var(--primary-soft)]/60 cursor-pointer font-medium ${audit?.passed_gate ? "text-[var(--success)]" : (audit ? "text-[var(--warning)]" : "")}">
+              ${audit ? `${audit.passed_gate ? "✅" : "⚠️"} 质检 ${audit.total_score}分` : "✅ 质检：未检"} ›
+            </button>
+            ${safeImages.length ? `
+              <button type="button" data-action="open-drawer" data-drawer="images" class="px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] hover:bg-[var(--primary-soft)]/60 hover:text-[var(--primary)] cursor-pointer font-medium">
+                🖼️ 原文配图(${safeImages.length}) ›
+              </button>
+            ` : ""}
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${hasDraft ? `<button type="button" class="btn-primary h-7 px-3 rounded-lg font-semibold cursor-pointer" data-action="copy-body">${isMicro ? "复制微头条" : "复制成文"}</button>` : ""}
+            <a class="btn-secondary h-7 px-2.5 rounded-lg inline-flex items-center font-medium" href="/?watch_item=${encodeURIComponent(item.id)}">送工作台精修</a>
+            ${hasDraft ? `<button type="button" class="btn-secondary h-7 px-2.5 rounded-lg font-medium cursor-pointer" data-action="set-status" data-id="${esc(item.id)}" data-status="${esc(nextApproveStatus)}">${nextApproveLabel}</button>` : ""}
+            <button type="button" class="btn-secondary h-7 px-2.5 rounded-lg font-medium cursor-pointer" ${busy ? "disabled" : ""} data-action="rewrite-item" data-id="${esc(item.id)}" data-force="true">${busy ? "转写中..." : (hasDraft ? "重转" : "开始转写")}</button>
+            <button type="button" class="btn-secondary h-7 px-2 rounded-lg cursor-pointer" ${busy ? "disabled" : ""} data-action="rewrite-item" data-id="${esc(item.id)}" data-force="true" data-type="${esc(altType)}">${altTypeLabel}</button>
+            ${item.status !== "archived" ? `<button type="button" class="btn-secondary h-7 px-2 rounded-lg text-[var(--muted-foreground)] cursor-pointer" data-action="set-status" data-id="${esc(item.id)}" data-status="archived">归档</button>` : ""}
+            <button type="button" class="btn-secondary h-7 px-2 rounded-lg text-[var(--danger)] cursor-pointer" data-action="delete-item" data-id="${esc(item.id)}">删除</button>
+          </div>
+        </div>
+
+        <!-- 居中审校阅读台 -->
+        <div class="flex-1 overflow-y-auto px-5 md:px-8 py-6">
+          <div class="max-w-3xl mx-auto bg-[var(--card)] border border-[var(--border)] rounded-2xl p-6 md:p-8 space-y-5 shadow-[0_8px_28px_-10px_rgba(15,118,110,0.10)]">
+            ${item.error ? `
+              <div class="p-3 rounded-xl bg-[var(--danger-soft)] text-[var(--danger)] text-xs flex items-center justify-between gap-3">
+                <span><strong>异常提示：</strong>${esc(item.error)}</span>
+                <button type="button" class="btn-primary px-3 py-1 rounded-lg font-semibold cursor-pointer" ${busy ? "disabled" : ""} data-action="rewrite-item" data-id="${esc(item.id)}" data-force="true">重试</button>
+              </div>
+            ` : ""}
+
+            ${item.status === "pending_rewrite" && !hasDraft ? `
+              <div class="p-4 rounded-xl bg-[var(--content)] border border-[var(--border)] text-xs flex items-center justify-between gap-3">
+                <div><strong>待确认转写：</strong>已抓取《${esc(item.source_title)}》</div>
+                <button type="button" class="btn-primary px-3.5 py-1.5 rounded-lg font-semibold cursor-pointer" ${busy ? "disabled" : ""} data-action="rewrite-item" data-id="${esc(item.id)}" data-force="false">确认转写</button>
+              </div>
+            ` : ""}
+
+            ${hasDraft && !isMicro && titles.length > 1 ? `
+              <div class="flex flex-wrap gap-1.5 pb-3 border-b border-[var(--border)] text-xs">
+                ${titles.map((t, idx) => `
+                  <button type="button" data-action="select-title" data-title-idx="${idx}" class="${t === item.title ? "px-2.5 py-1 rounded-md border border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold" : "px-2.5 py-1 rounded-md border border-[var(--border)] text-[var(--muted-foreground)] hover:border-[var(--primary)] hover:text-[var(--primary)]"} text-left leading-snug break-words cursor-pointer">${esc(t)}</button>
+                `).join("")}
+              </div>
+            ` : ""}
+
+            ${hasDraft && !isMicro && (item.summary || item.tags?.length) ? `
+              <div class="p-3.5 rounded-xl bg-[var(--content)]/60 border border-[var(--border)] text-xs space-y-2">
+                ${item.summary ? `
+                  <div class="flex items-center justify-between text-[var(--muted-foreground)]">
+                    <span class="font-semibold text-[var(--foreground)]">头条摘要</span>
+                    <button type="button" data-action="copy-summary" class="underline cursor-pointer">复制摘要</button>
+                  </div>
+                  <p class="leading-relaxed">${esc(item.summary)}</p>
+                ` : ""}
+                ${item.tags?.length ? `
+                  <div class="flex items-center gap-1.5 flex-wrap pt-1">
+                    <span class="text-[var(--muted-foreground)]">标签：</span>
+                    ${item.tags.map((tag, idx) => `<button type="button" data-action="copy-tag" data-tag-idx="${idx}" class="px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] cursor-pointer">${esc(tag)}</button>`).join("")}
+                  </div>
+                ` : ""}
+              </div>
+            ` : ""}
+
+            <div class="space-y-1.5">
+              ${isMicro ? "" : `<h1 class="text-xl md:text-2xl font-bold tracking-tight">${esc(item.title || item.source_title || "未命名稿件")}</h1>`}
+              <div class="flex items-center gap-2 text-xs text-[var(--muted-foreground)] flex-wrap">
+                <span>${esc(item.source_name || "官媒")}</span>
+                <span>·</span>
+                <span>${item.published_at ? `发稿 ${esc(parsePublishMeta(item.published_at).full)}` : `更新 ${esc(formatFullDate(item.updated_at || item.created_at))}`}</span>
+                ${item.word_count ? `<span>· ${item.word_count} 字</span>` : ""}
+              </div>
+            </div>
+
+            ${hasDraft ? `<article class="article-surface pt-3 border-t border-[var(--border)]">${renderPreviewHtml(item)}</article>` : ""}
+          </div>
+        </div>
+      `;
+
+      if (STATE.drawerKind) openWatchDrawer(STATE.drawerKind);
+    }
+
+    function openWatchDrawer(kind) {
+      const item = getSelectedItem();
+      if (!item) return;
+      STATE.drawerKind = kind;
+      const bd = document.getElementById("watchDrawerBackdrop");
+      const titleEl = document.getElementById("watchDrawerTitle");
+      const bodyEl = document.getElementById("watchDrawerBody");
+      bd.classList.remove("hidden");
+
+      if (kind === "provenance") {
+        titleEl.textContent = "🏛️ 官方信源与热榜溯源";
+        bodyEl.innerHTML = `
+          <div class="p-3.5 rounded-xl bg-[var(--content)] border border-[var(--border)] space-y-2">
+            ${item.hot_topic ? `<div><strong>关联热榜：</strong>${esc(item.hot_platform || "TopHub")} 第 ${esc(item.hot_rank || "--")} 名 · ${esc(item.hot_topic)}</div>` : ""}
+            <div><strong>官方原标题：</strong>${esc(item.source_title || "--")}</div>
+            <div><strong>发布媒体：</strong>${esc(item.source_name || "--")}</div>
+            <div class="text-[var(--muted-foreground)]">${esc(item.official_reason || "已核验白名单官方权威域名")}</div>
+            <div class="pt-1"><a href="${esc(safeUrl(item.source_url))}" target="_blank" rel="noopener noreferrer" class="btn-primary inline-flex px-3 py-1.5 rounded-lg font-semibold">打开官媒原文 ↗</a></div>
+          </div>
+        `;
+      } else if (kind === "audit") {
+        const audit = item.audit_result;
+        const busy = STATE.busyItemIds.has(item.id) || item.status === "processing";
+        const encItemId = encodeURIComponent(item.id).replace(/'/g, "%27");
+        titleEl.textContent = "合规与四维质检报告";
+        if (!audit) {
+          bodyEl.innerHTML = `
+            <div class="p-4 rounded-xl border border-dashed border-[var(--border)] text-center space-y-3">
+              <div class="text-[var(--muted-foreground)]">当前稿件尚未生成质检报告</div>
+              <button type="button" class="btn-primary px-3.5 py-1.5 rounded-lg font-semibold cursor-pointer" ${busy ? "disabled" : ""} onclick="auditItem(decodeURIComponent('${encItemId}'))">立即执行 90 分质检</button>
+            </div>
+          `;
+          return;
+        }
+        bodyEl.innerHTML = `
+          <div class="p-4 rounded-xl bg-[var(--content)] border border-[var(--border)] flex items-center justify-between gap-3">
+            <div>
+              <div class="text-[var(--muted-foreground)]">${audit.passed_gate ? "✅ 已突破 90 分门禁" : "⚠️ 建议优化提分"}</div>
+              <div class="text-3xl font-black font-mono mt-0.5">${audit.total_score} <span class="text-xs font-normal text-[var(--muted-foreground)]">/ 100</span></div>
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <button type="button" class="btn-primary px-3 py-1.5 rounded-lg font-semibold cursor-pointer" ${busy ? "disabled" : ""} onclick="fixItem(decodeURIComponent('${encItemId}'))">${busy ? "优化中..." : "⚡ 一键消违提分"}</button>
+              <button type="button" class="btn-secondary px-3 py-1 rounded-lg cursor-pointer" ${busy ? "disabled" : ""} onclick="auditItem(decodeURIComponent('${encItemId}'))">重新质检</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="p-2 rounded-lg border border-[var(--border)]">${audit.quote_integrity ? "✅ 引语保真" : "❌ 引语待核"}</div>
+            <div class="p-2 rounded-lg border border-[var(--border)]">${audit.no_binary_opposition !== false ? "✅ 零对立" : "❌ 存站队"}</div>
+            <div class="p-2 rounded-lg border border-[var(--border)]">${audit.political_risk_free !== false ? "✅ 时政合规" : "❌ 含风险词"}</div>
+          </div>
+          ${Array.isArray(audit.dimensions) && audit.dimensions.length ? `
+            <div class="grid grid-cols-2 gap-2">
+              ${audit.dimensions.map(d => `<div class="p-2.5 rounded-lg border border-[var(--border)]"><div class="text-[var(--muted-foreground)]">${esc(d.name)}</div><div class="font-bold text-sm mt-0.5">${esc(d.score)} / ${esc(d.max_score || 25)}</div></div>`).join("")}
+            </div>
+          ` : ""}
+          ${Array.isArray(audit.violations) && audit.violations.length ? `
+            <div class="space-y-1.5">
+              <div class="font-bold text-[var(--danger)]">违规/极限词 (${audit.violations.length})</div>
+              ${audit.violations.map(v => `<div class="p-2.5 rounded-lg bg-[var(--danger-soft)] space-y-0.5"><div><strong>${esc(v.word)}</strong> · ${esc(v.reason)}</div><div class="text-[var(--success)]">建议：${esc(v.replacement_suggestion)}</div></div>`).join("")}
+            </div>
+          ` : ""}
+          ${Array.isArray(audit.diagnosis) && audit.diagnosis.length ? `
+            <div class="space-y-1.5">
+              <div class="font-bold">诊断建议</div>
+              ${audit.diagnosis.map(d => `<div class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)]">${esc(d)}</div>`).join("")}
+            </div>
+          ` : ""}
+        `;
+      } else if (kind === "images") {
+        const imgs = Array.isArray(item.source_images) ? item.source_images.map(safeImgUrl).filter(Boolean) : [];
+        titleEl.textContent = `🖼️ 原文配图 (${imgs.length})`;
+        bodyEl.innerHTML = `
+          <div class="flex justify-between items-center">
+            <span class="text-[var(--muted-foreground)]">可送入工作台一键插图排版</span>
+            <a href="/?watch_item=${encodeURIComponent(item.id)}" class="btn-primary px-3 py-1 rounded-lg font-semibold">去工作台配图</a>
+          </div>
+          <div class="grid grid-cols-1 gap-3">
+            ${imgs.map(src => `<img src="${esc(src)}" class="w-full rounded-xl border border-[var(--border)]" loading="lazy">`).join("")}
+          </div>
+        `;
+      }
+    }
+
+    function closeWatchDrawer() {
+      STATE.drawerKind = null;
+      document.getElementById("watchDrawerBackdrop")?.classList.add("hidden");
+    }
+
+    function renderAll() {
+      if (!STATE.selectedId || !STATE.items.some(i => i.id === STATE.selectedId)) {
+        const first = filteredItems()[0] || STATE.items[0] || null;
+        STATE.selectedId = first ? first.id : null;
+      }
+      renderRail();
+      renderReader();
+    }
+
+    async function loadData(quiet = false) {
+      try {
+        const [sourcesRes, itemsRes, statusRes] = await Promise.all([
+          fetch("/api/official-watch/sources"),
+          fetch("/api/official-watch/items"),
+          fetch("/api/official-watch/status")
+        ]);
+        STATE.sources = (await sourcesRes.json()).sources || [];
+        STATE.items = (await itemsRes.json()).items || [];
+        STATE.watchState = (await statusRes.json()) || {};
+        renderAll();
+      } catch (err) {
+        if (!quiet) showToast("加载失败：" + err.message);
+      }
+    }
+
+    function switchRailTab(tab) { STATE.railTab = tab; renderRail(); }
+    function selectItem(id) { STATE.selectedId = id; closeWatchDrawer(); renderRail(); renderReader(); }
+    function jumpToExisting(id) {
+      STATE.railTab = "queue"; STATE.statusFilter = "all"; STATE.searchQuery = "";
+      document.getElementById("searchInput").value = "";
+      syncFilterPills("statusFilterPills", "data-status", "all");
+      STATE.selectedId = id;
+      renderRail(); renderReader();
+    }
+
+    function syncFilterPills(containerId, attr, activeValue) {
+      const box = document.getElementById(containerId);
+      if (!box) return;
+      box.querySelectorAll(".pill-filter").forEach(el => {
+        const active = el.getAttribute(attr) === activeValue;
+        el.className = active
+          ? "pill-filter px-2 py-0.5 rounded-md font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] shadow-sm cursor-pointer whitespace-nowrap"
+          : "pill-filter px-2 py-0.5 rounded-md bg-[var(--content)] text-[var(--muted-foreground)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary)] cursor-pointer whitespace-nowrap";
+      });
+    }
+
+    async function selectCandidateTitle(title) {
+      const item = getSelectedItem();
+      if (!item || item.title === title) return;
+      item.title = title;
+      renderReader(); renderRail();
+      try {
+        const res = await fetch(`/api/official-watch/items/${encodeURIComponent(item.id)}`, {
+          method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title })
+        });
+        if (!res.ok) throw new Error("更新失败");
+        showToast("已切换主标题");
+      } catch (err) { showToast(err.message); }
+    }
+
+    async function setItemStatus(id, status) {
+      try {
+        const res = await fetch(`/api/official-watch/items/${encodeURIComponent(id)}`, {
+          method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "更新失败");
+        const idx = STATE.items.findIndex(i => i.id === id);
+        if (idx >= 0) STATE.items[idx] = data;
+        renderAll();
+        showToast(`状态已更新为「${(STATUS_META[status] || {}).label || status}」`);
+      } catch (err) { showToast(err.message); }
+    }
+
+    async function deleteItem(id) {
+      if (!confirm("确定从监控队列删除该文章？")) return;
+      try {
+        const res = await fetch(`/api/official-watch/items/${encodeURIComponent(id)}`, { method: "DELETE" });
+        if (!res.ok) throw new Error("删除失败");
+        STATE.items = STATE.items.filter(i => i.id !== id);
+        if (STATE.selectedId === id) STATE.selectedId = null;
+        closeWatchDrawer();
+        renderAll();
+        showToast("已从队列移除");
+      } catch (err) { showToast(err.message); }
+    }
+
+    async function clearByStatus(status) {
+      if (!confirm(`确定清理${status === "error" ? "失败记录" : "归档记录"}？`)) return;
+      try {
+        const res = await fetch("/api/official-watch/items/clear", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status })
+        });
+        const data = await res.json();
+        await loadData();
+        showToast(`已清理 ${data.removed || 0} 篇`);
+      } catch (err) { showToast(err.message); }
+    }
+
+    async function rewriteItem(id, force = true, contentType = null) {
+      STATE.busyItemIds.add(id);
+      renderReader();
+      showToast("正在抓取官媒原文并执行转写...");
+      try {
+        const payload = { force };
+        if (contentType) payload.content_type = contentType;
+        const res = await fetch(`/api/official-watch/items/${encodeURIComponent(id)}/rewrite`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "转写失败");
+        const idx = STATE.items.findIndex(i => i.id === id);
+        if (idx >= 0) STATE.items[idx] = data; else STATE.items.unshift(data);
+        renderAll();
+        showToast(data.status === "error" ? `转写受阻：${data.error}` : "转写完成");
+      } catch (err) { showToast(err.message); }
+      finally { STATE.busyItemIds.delete(id); renderReader(); }
+    }
+
+    async function auditItem(id) {
+      STATE.busyItemIds.add(id);
+      renderReader();
+      showToast("正在执行四维质检...");
+      try {
+        const res = await fetch(`/api/official-watch/items/${encodeURIComponent(id)}/audit`, { method: "POST" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "质检失败");
+        const idx = STATE.items.findIndex(i => i.id === id);
+        if (idx >= 0) STATE.items[idx] = data;
+        renderAll();
+        showToast(`质检完成：${data.audit_result?.total_score ?? "--"} 分`);
+      } catch (err) { showToast(err.message); }
+      finally { STATE.busyItemIds.delete(id); renderReader(); }
+    }
+
+    async function fixItem(id) {
+      STATE.busyItemIds.add(id);
+      renderReader();
+      showToast("正在一键消违提分...");
+      try {
+        const res = await fetch(`/api/official-watch/items/${encodeURIComponent(id)}/fix`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fix_type: "all" })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "优化失败");
+        const idx = STATE.items.findIndex(i => i.id === id);
+        if (idx >= 0) STATE.items[idx] = data;
+        renderAll();
+        showToast(`提分完成：最新 ${data.audit_result?.total_score ?? "--"} 分`);
+      } catch (err) { showToast(err.message); }
+      finally { STATE.busyItemIds.delete(id); renderReader(); }
+    }
+
+    async function enqueuePoolArticle(article) {
+      STATE.busyItemIds.add(article.url);
+      renderRail();
+      showToast(`正在转写《${article.title.slice(0, 20)}》...`);
+      try {
+        const res = await fetch("/api/official-watch/items/from-url", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: article.url, title: article.title, source_name: article.source_name, published_at: article.published_at || "", content_type: "article", rewrite_now: true, source_id: "sitemap-pool" })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "加入失败");
+        await loadData(true);
+        jumpToExisting(data.id);
+        showToast("已完成转写并打开预览");
+      } catch (err) { showToast(err.message); }
+      finally { STATE.busyItemIds.delete(article.url); renderRail(); }
+    }
+
+    async function scanNow(refreshSitemaps = false) {
+      if (STATE.scanning) return;
+      STATE.scanning = true;
+      const btn = document.getElementById("scanBtn");
+      btn.disabled = true;
+      btn.textContent = refreshSitemaps ? "拉取中..." : "巡检中...";
+      try {
+        const res = await fetch(`/api/official-watch/scan?force=true&refresh_sitemaps=${refreshSitemaps ? "true" : "false"}`, { method: "POST" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "巡检失败");
+        await loadData(true);
+        const ht = data.hot_topics || {};
+        showToast(ht.skipped ? "已有巡检任务在运行" : `巡检完成：官媒池 ${ht.official_articles ?? 0} · 命中 ${ht.matched ?? 0} · 新增 ${ht.rewritten ?? 0}`);
+      } catch (err) { showToast(err.message); }
+      finally { STATE.scanning = false; btn.disabled = false; btn.textContent = "立即巡检"; }
+    }
+
+    async function discoverSources() {
+      const btn = document.getElementById("discoverBtn");
+      btn.disabled = true; btn.textContent = "发现中...";
+      try {
+        const data = await (await fetch("/api/official-watch/discover", { method: "POST" })).json();
+        await loadData(true);
+        showToast(`检查 ${data.checked || 0} 个官媒域，新发现 ${data.added?.length || 0} 个源`);
+      } catch (err) { showToast(err.message); }
+      finally { btn.disabled = false; btn.textContent = "自动发现源"; }
+    }
+
+    async function removeSource(id) {
+      if (!confirm("确定移除该订阅源？")) return;
+      await fetch(`/api/official-watch/sources/${encodeURIComponent(id)}`, { method: "DELETE" });
+      await loadData(true);
+      showToast("已移除订阅源");
+    }
+
+    document.getElementById("urlIntakeForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      const urlInput = document.getElementById("directUrl");
+      const btn = document.getElementById("directSubmitBtn");
+      const url = urlInput.value.trim();
+      if (!url) return;
+      btn.disabled = true; btn.textContent = "抓写中...";
+      try {
+        const res = await fetch("/api/official-watch/items/from-url", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url, content_type: document.getElementById("directType").value, rewrite_now: true })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "添加失败");
+        urlInput.value = "";
+        await loadData(true);
+        jumpToExisting(data.id);
+        showToast("已抓写并加入待审核队列");
+      } catch (err) { showToast(err.message); }
+      finally { btn.disabled = false; btn.textContent = "抓写加入队列"; }
+    });
+
+    function renderGatewayChips() {
+      const box = document.getElementById("gatewayChipsContainer");
+      if (!box) return;
+      const gws = Array.isArray(STATE.watchState?.rss_gateways) ? STATE.watchState.rss_gateways : [];
+      box.innerHTML = gws.length ? gws.map((gw, idx) => `
+        <span class="px-2 py-0.5 rounded bg-[var(--content)] border border-[var(--border)] inline-flex items-center gap-1">
+          <button type="button" onclick="applyGatewayPrefix(${idx})" class="cursor-pointer font-semibold">${esc(gw)}</button>
+          <button type="button" onclick="removeGateway(${idx})" class="cursor-pointer text-[var(--muted-foreground)]">×</button>
+        </span>
+      `).join("") : `<span>暂无自定义网关</span>`;
+    }
+
+    function applyGatewayPrefix(idx) {
+      const gw = (STATE.watchState?.rss_gateways || [])[idx];
+      if (!gw) return;
+      const hint = PLATFORM_ROUTE_HINTS[document.getElementById("sourcePlatform")?.value || "weibo"] || "/weibo/user/<UID>";
+      const urlEl = document.getElementById("feedUrl");
+      if (urlEl) { urlEl.value = hint.startsWith("/") ? `${gw}${hint}` : gw; urlEl.focus(); }
+    }
+
+    async function removeGateway(idx) {
+      const origin = (STATE.watchState?.rss_gateways || [])[idx];
+      if (!origin || !confirm(`移除网关 ${origin}？`)) return;
+      const res = await fetch(`/api/official-watch/rss-gateways?origin=${encodeURIComponent(origin)}`, { method: "DELETE" });
+      STATE.watchState.rss_gateways = (await res.json()).gateways || [];
+      renderGatewayChips();
+    }
+
+    document.getElementById("gatewayForm")?.addEventListener("submit", async e => {
+      e.preventDefault();
+      const input = document.getElementById("gatewayOriginInput");
+      const origin = input.value.trim();
+      if (!origin) return;
+      const res = await fetch("/api/official-watch/rss-gateways", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ origin }) });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.detail || "添加失败");
+      input.value = "";
+      STATE.watchState.rss_gateways = data.gateways || [];
+      renderGatewayChips();
+      showToast("已添加网关");
+    });
+
+    document.getElementById("sourceForm")?.addEventListener("submit", async e => {
+      e.preventDefault();
+      const res = await fetch("/api/official-watch/sources", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: document.getElementById("sourceName").value.trim(),
+          feed_url: document.getElementById("feedUrl").value.trim(),
+          platform: document.getElementById("sourcePlatform").value,
+          content_type: document.getElementById("contentType").value
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.detail || "添加失败");
+      e.target.reset();
+      STATE.railTab = "sources";
+      await loadData(true);
+      showToast("已添加订阅源");
+    });
+
+    let lastUserGestureAt = 0;
+    ["pointerdown", "keydown", "touchstart"].forEach(ev => document.addEventListener(ev, () => { lastUserGestureAt = Date.now(); }, { passive: true, capture: true }));
+    function bindAntiAutofillSearch(el, onCleared) {
+      if (!el) return;
+      el.value = "";
+      const unlock = () => { el.dataset.userUnlocked = "1"; el.removeAttribute("readonly"); };
+      el.addEventListener("pointerdown", unlock);
+      el.addEventListener("keydown", unlock);
+      el.addEventListener("focus", () => { if (Date.now() - lastUserGestureAt < 800) unlock(); else { el.blur(); el.value = ""; } });
+      setTimeout(() => { if (el.dataset.userUnlocked !== "1" && el.value) { el.value = ""; if (onCleared) onCleared(); } }, 450);
+    }
+
+    const queueSearchEl = document.getElementById("searchInput");
+    const poolSearchEl = document.getElementById("poolSearchInput");
+    bindAntiAutofillSearch(queueSearchEl, () => { STATE.searchQuery = ""; renderRail(); });
+    bindAntiAutofillSearch(poolSearchEl, () => { STATE.poolSearchQuery = ""; renderRail(); });
+    queueSearchEl.addEventListener("input", e => { STATE.searchQuery = e.target.value || ""; renderRail(); });
+    poolSearchEl.addEventListener("input", e => { STATE.poolSearchQuery = e.target.value || ""; renderRail(); });
+
+    document.getElementById("typeFilter").addEventListener("change", e => { STATE.typeFilter = e.target.value; renderRail(); });
+    document.getElementById("statusFilterPills").addEventListener("click", e => {
+      const btn = e.target.closest(".pill-filter");
+      if (!btn) return;
+      STATE.statusFilter = btn.getAttribute("data-status") || "all";
+      syncFilterPills("statusFilterPills", "data-status", STATE.statusFilter);
+      renderRail();
+    });
+    document.getElementById("poolSourcePills").addEventListener("click", e => {
+      const btn = e.target.closest(".pill-filter");
+      if (!btn) return;
+      STATE.poolSourceFilter = btn.getAttribute("data-source") || "all";
+      syncFilterPills("poolSourcePills", "data-source", STATE.poolSourceFilter);
+      renderRail();
+    });
+
+    document.getElementById("railList").addEventListener("click", e => {
+      const btn = e.target.closest("[data-action]");
+      if (!btn) return;
+      const action = btn.getAttribute("data-action");
+      const id = btn.getAttribute("data-id");
+      if (action === "select-item" && id) selectItem(id);
+      else if (action === "jump-existing" && id) jumpToExisting(id);
+      else if (action === "remove-source" && id) removeSource(id);
+      else if (action === "enqueue-pool") {
+        const art = (STATE._renderedPool || [])[Number(btn.getAttribute("data-idx"))];
+        if (art) enqueuePoolArticle(art);
+      }
+    });
+
+    document.getElementById("autoSettingsPanel").addEventListener("change", saveAutomationSettings);
+
+    document.getElementById("readerPane").addEventListener("click", e => {
+      const btn = e.target.closest("[data-action]");
+      if (!btn) return;
+      const action = btn.getAttribute("data-action");
+      const id = btn.getAttribute("data-id");
+      const item = getSelectedItem();
+      if (action === "open-drawer") openWatchDrawer(btn.getAttribute("data-drawer"));
+      else if (action === "copy-body") copySelectedBody();
+      else if (action === "copy-summary" && item?.summary) copyPlainText(item.summary, "摘要");
+      else if (action === "copy-tag") {
+        const tag = (item?.tags || [])[Number(btn.getAttribute("data-tag-idx"))];
+        if (tag) copyPlainText(tag, "标签");
+      } else if (action === "select-title") {
+        const t = (item?.titles || [])[Number(btn.getAttribute("data-title-idx"))];
+        if (t) selectCandidateTitle(t);
+      } else if (action === "set-status" && id) setItemStatus(id, btn.getAttribute("data-status"));
+      else if (action === "delete-item" && id) deleteItem(id);
+      else if (action === "rewrite-item" && id) rewriteItem(id, btn.getAttribute("data-force") !== "false", btn.getAttribute("data-type") || null);
+    });
+
+    document.addEventListener("keydown", e => { if (e.key === "Escape") closeWatchDrawer(); });
+
+    async function scheduleNextPoll() {
+      const run = STATE.watchState?.current_run || {};
+      const activeRun = Boolean(run.running || STATE.scanning || STATE.items.some(i => i.status === "processing"));
+      setTimeout(async () => {
+        const activeEl = document.activeElement;
+        if (!activeEl || !["INPUT", "TEXTAREA", "SELECT"].includes(activeEl.tagName)) await loadData(true);
+        scheduleNextPoll();
+      }, activeRun ? 2500 : 15000);
+    }
+
+    loadData().then(scheduleNextPoll);
   </script>
 </body>
 </html>

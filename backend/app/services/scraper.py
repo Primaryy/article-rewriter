@@ -1,6 +1,8 @@
 import re
 import os
+import ipaddress
 import hashlib
+import socket
 import httpx
 from bs4 import BeautifulSoup
 import trafilatura
@@ -45,6 +47,20 @@ SELF_MEDIA_PATTERNS = [
     r"自媒体", r"个人账号", r"生活馆", r"观察室", r"社评室", r"谈天下", r"财经说"
 ]
 
+MIN_CONTENT_CHARS = 150
+
+JUNK_PAGE_PATTERNS = [
+    r"Weixin Official Accounts Platform",
+    r"当前环境异常|完成验证后即可继续访问|wappoc_appmsgcaptcha",
+    r"需要允许.{0,8}JavaScript|开启.{0,6}JavaScript|启用.{0,6}JavaScript",
+    r"浏览器.{0,10}(不支持|版本过低|升级)",
+    r"您访问的页面(不存在|已删除|已下线)|内容(已删除|已下架|不存在)",
+    r"该内容已被发布者删除|页面(找不到|走丢了|不存在)",
+    r"(安全|人机|滑动)验证|请完成验证|访问过于频繁",
+    r"请(先)?登录(后)?(查看|继续)|登录后(查看|继续)全文",
+    r"403 Forbidden|Just a moment\.\.\.|Enable JavaScript and cookies",
+]
+
 
 class ArticleScraper:
     def __init__(self):
@@ -53,6 +69,199 @@ class ArticleScraper:
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
             "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
         }
+
+    _FAKE_IP_TUN_NET = ipaddress.ip_network("198.18.0.0/15")
+
+    @classmethod
+    def _is_blocked_ip(cls, ip: ipaddress._BaseAddress, allow_tun_fake_ip: bool = False) -> bool:
+        if allow_tun_fake_ip and isinstance(ip, ipaddress.IPv4Address) and ip in cls._FAKE_IP_TUN_NET:
+            return False
+        return (
+            ip.is_private or ip.is_loopback or ip.is_link_local
+            or ip.is_reserved or ip.is_multicast or ip.is_unspecified
+        )
+
+    @classmethod
+    def _is_private_host(cls, host: str) -> bool:
+        if not host:
+            return True
+        host = host.strip("[]").lower()
+        try:
+            ip = ipaddress.ip_address(host)
+            return cls._is_blocked_ip(ip, allow_tun_fake_ip=False)
+        except ValueError:
+            pass
+        if host in ("localhost", "localhost.localdomain") or host.endswith(".local") or host.endswith(".internal"):
+            return True
+        try:
+            infos = socket.getaddrinfo(host, None)
+        except Exception:
+            return True
+        for info in infos:
+            try:
+                ip = ipaddress.ip_address(info[4][0].split("%")[0])
+            except ValueError:
+                return True
+            if cls._is_blocked_ip(ip, allow_tun_fake_ip=True):
+                return True
+        return False
+
+    def validate_public_url(self, url: str) -> str:
+        parsed = urlparse((url or "").strip())
+        if parsed.scheme not in ("http", "https"):
+            raise Exception("仅支持 http/https 链接")
+        if not parsed.hostname:
+            raise Exception("链接格式不正确，缺少域名")
+        if self._is_private_host(parsed.hostname):
+            raise Exception("出于安全考虑，拒绝抓取内网或本机地址")
+        return url.strip()
+
+    @staticmethod
+    def _plain_text(markdown_text: str) -> str:
+        text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", markdown_text or "")
+        text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
+        text = re.sub(r"[#>*_`~\[\]]", "", text)
+        return re.sub(r"\s+", "", text)
+
+    @staticmethod
+    def _is_search_or_topic_url(url: str) -> bool:
+        parsed = urlparse((url or "").strip())
+        host = (parsed.hostname or "").lower().rstrip(".")
+        path = (parsed.path or "").lower()
+        return (
+            (host == "s.weibo.com" and path.startswith("/weibo"))
+            or (host in {"baidu.com", "www.baidu.com"} and path == "/s")
+            or (host == "tieba.baidu.com" and "/hottopic" in path)
+            or (host == "search.bilibili.com")
+        )
+
+    def _is_junk_shell(self, title: str, content: str) -> Optional[str]:
+        plain = self._plain_text(content)
+        combined = f"{title or ''}\n{content or ''}"
+        if "Sina Visitor System" in combined or "passport.weibo.com/visitor" in combined:
+            return "该微博链接触发了新浪访客验证（Sina Visitor System），无法自动抓取正文；请在浏览器打开后复制内容到【手动粘贴】框。"
+        if any(re.search(pat, combined, re.IGNORECASE) for pat in JUNK_PAGE_PATTERNS) and len(plain) < 1200:
+            if "Weixin Official Accounts Platform" in combined or "环境异常" in combined or "wappoc_appmsgcaptcha" in combined:
+                return "目标微信公众号页面当前返回了安全验证/环境提示页，未能获取文章正文；请在微信或浏览器中打开后复制正文到【手动粘贴】框。"
+            return "该链接当前返回了反爬验证、登录拦截或空壳提示页，未能抓到真实正文，请改用【手动粘贴】。"
+        if len(plain) < MIN_CONTENT_CHARS:
+            return f"抓取到的有效正文过短（仅 {len(plain)} 字），疑似页面未加载或存在访问限制，请直接复制正文到【手动粘贴】框。"
+        if len(re.findall(r"[。！？.!?]", plain)) < 2:
+            return "抓取内容缺少完整正文句子，疑似导航条或空壳页面，请直接复制正文到【手动粘贴】框。"
+        longest_para = max((len(self._plain_text(p)) for p in (content or "").split("\n")), default=0)
+        if longest_para < 25:
+            return "抓取内容缺少有效正文段落，请直接复制正文到【手动粘贴】框。"
+        return None
+
+    @staticmethod
+    def _clean_jina_output(text: str) -> Tuple[str, str, str]:
+        title = ""
+        author = ""
+        body = text or ""
+        if "Markdown Content:" in body:
+            head, body = body.split("Markdown Content:", 1)
+        else:
+            head = ""
+        for line in (head or text[:1000]).split("\n"):
+            line = line.strip()
+            if line.startswith("Title:") and not title:
+                title = line[len("Title:"):].strip()
+            elif line.startswith("Author:") and not author:
+                author = line[len("Author:"):].strip()
+        return title.strip(), author.strip(), body.strip()
+
+    @staticmethod
+    def _extract_wechat_article(html: str) -> Tuple[str, str, str]:
+        """解析微信公众号文章 DOM（#activity-name / #js_name / #js_content 与 data-src 懒加载图）"""
+        if not html:
+            return "", "", ""
+        if "wappoc_appmsgcaptcha" in html or ("环境异常" in html and "js_content" not in html):
+            raise Exception("该微信公众号链接当前触发了微信安全验证（环境异常），无法自动抓取，请在微信或浏览器中打开后复制正文到【手动粘贴】框。")
+
+        soup = BeautifulSoup(html, "html.parser")
+        title_el = soup.select_one("#activity-name")
+        og_title = soup.find("meta", {"property": "og:title"})
+        title = (
+            (title_el.get_text(" ", strip=True) if title_el else "")
+            or (og_title.get("content", "").strip() if og_title else "")
+            or (soup.title.get_text(strip=True) if soup.title else "")
+        )
+        if not title:
+            m_title = re.search(r'var\s+msg_title\s*=\s*["\']([^"\']+)["\']', html)
+            if m_title:
+                title = m_title.group(1).strip()
+
+        author_el = soup.select_one("#js_name") or soup.select_one("#profileBt a") or soup.select_one(".rich_media_meta_nickname")
+        og_author = soup.find("meta", {"property": "og:article:author"}) or soup.find("meta", {"name": "author"})
+        author = (
+            (author_el.get_text(" ", strip=True) if author_el else "")
+            or (og_author.get("content", "").strip() if og_author else "")
+        )
+        if not author:
+            m_nick = re.search(r'var\s+nickname\s*=\s*(?:htmlDecode\()?["\']([^"\']+)["\']', html)
+            if m_nick:
+                author = m_nick.group(1).strip()
+
+        content_el = soup.select_one("#js_content")
+        if not content_el:
+            return title, author, ""
+
+        blocks: List[str] = []
+        seen_imgs = set()
+
+        def emit_img(img_tag):
+            classes = img_tag.get("class") or []
+            if "__bg_gif" in classes:
+                return
+            img_url = (img_tag.get("data-src") or img_tag.get("src") or "").strip()
+            if not img_url.startswith(("http://", "https://")) or img_url in seen_imgs:
+                return
+            seen_imgs.add(img_url)
+            alt = (img_tag.get("alt") or "文章配图").strip() or "文章配图"
+            blocks.append(f"![{alt}]({img_url})")
+
+        # 遍历叶子块级节点与图片，保留真实排版顺序
+        for node in content_el.descendants:
+            name = getattr(node, "name", None)
+            if name == "img":
+                emit_img(node)
+                continue
+            if name in ("p", "h1", "h2", "h3", "h4", "blockquote", "li"):
+                # 若嵌套在同级块容器内，避免重复输出；只采集自身直属文字或无子块级段落的文本
+                if node.find(["p", "h1", "h2", "h3", "h4", "blockquote", "li"]):
+                    continue
+                txt = re.sub(r"[ \t\u00a0]+", " ", node.get_text(" ", strip=True)).strip()
+                if not txt:
+                    continue
+                if name in ("h1", "h2", "h3", "h4") and not txt.startswith("## "):
+                    txt = f"## {txt}"
+                if not blocks or blocks[-1] != txt:
+                    blocks.append(txt)
+
+        # 若文章使用深层 <section> 包裹纯文本（无 <p> 标签），回退按 section 段落提取
+        text_blocks = [b for b in blocks if not b.startswith("![")]
+        if sum(len(b) for b in text_blocks) < 80:
+            fallback_blocks: List[str] = []
+            for sec in content_el.find_all(["section", "div", "p"]):
+                if sec.find(["section", "div", "p"]):
+                    continue
+                for im in sec.find_all("img"):
+                    classes = im.get("class") or []
+                    if "__bg_gif" in classes:
+                        continue
+                    u = (im.get("data-src") or im.get("src") or "").strip()
+                    if u.startswith(("http://", "https://")):
+                        fallback_blocks.append(f"![文章配图]({u})")
+                txt = re.sub(r"[ \t\u00a0]+", " ", sec.get_text(" ", strip=True)).strip()
+                if txt and (not fallback_blocks or fallback_blocks[-1] != txt):
+                    fallback_blocks.append(txt)
+            if sum(len(b) for b in fallback_blocks if not b.startswith("![")) > sum(len(b) for b in text_blocks):
+                blocks = fallback_blocks
+
+        body = "\n\n".join(blocks).strip()
+        if not body:
+            body = re.sub(r"\n{3,}", "\n\n", content_el.get_text("\n\n", strip=True)).strip()
+        return title, author, body
 
     def detect_official_source(
         self,
@@ -138,54 +347,104 @@ class ArticleScraper:
         """
         抓取并解析文章正文，返回 (title, content, local_images, is_official, source_name, reason)
         """
+        url = self.validate_public_url(url)
+
         # 特殊处理：今日头条热点事件聚合页 (trending/{cluster_id}/)
         # 该类页面为短视频/热搜聚合专题，无长篇静态文本，系统自动萃取事件要素并生成规范新闻事实底稿
         if "toutiao.com/trending/" in url:
             return await self._parse_toutiao_trending(url)
 
+        if self._is_search_or_topic_url(url):
+            raise Exception(
+                "该链接是热搜词条/搜索聚合页（并非单篇文章正文，且平台启用了访客或反爬限制），无法直接抓取文章正文。"
+                "请点开页面内具体新闻报道后再复制文章链接，或直接点击热榜卡片上的【💬 话题点评】 / 使用【手动粘贴】输入材料。"
+            )
+
+        host = (urlparse(url).hostname or "").lower().rstrip(".")
+        is_wechat = host == "mp.weixin.qq.com" or host.endswith(".mp.weixin.qq.com")
+
         title = ""
         content = ""
-
-        # 尝试使用 Jina Reader 接口
         author = ""
-        try:
-            jina_url = f"https://r.jina.ai/{url}"
-            async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
-                resp = await client.get(jina_url, headers={"X-No-Cache": "true", **self.headers})
-                if resp.status_code == 200 and len(resp.text) > 100:
-                    text = resp.text
-                    lines = text.split("\n")
-                    for line in lines[:8]:
-                        if line.startswith("Title:") and not title:
-                            title = line.replace("Title:", "").strip()
-                        elif line.startswith("Author:") and not author:
-                            author = line.replace("Author:", "").strip()
-                    content = text
-        except Exception as e:
-            print(f"Jina Reader fetch failed: {e}")
+        junk_reason: Optional[str] = None
 
-        # 若失败降级使用 trafilatura
-        if not content or len(content.strip()) < 50:
+        # 1. 微信公众号文章优先直连解析（r.jina.ai 的境外代理 IP 极易触发微信验证空壳页，且微信原文在 #js_content / #js_name 中）
+        if is_wechat:
             try:
-                async with httpx.AsyncClient(timeout=12.0, follow_redirects=True) as client:
+                async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
+                    resp = await client.get(url, headers={**self.headers, "Referer": "https://mp.weixin.qq.com/"})
+                    if resp.status_code == 200:
+                        w_title, w_author, w_body = self._extract_wechat_article(resp.text)
+                        title = w_title or title
+                        author = w_author or author
+                        if w_body and not self._is_junk_shell(title, w_body):
+                            content = w_body
+                        elif w_body:
+                            junk_reason = self._is_junk_shell(title, w_body)
+            except Exception as e:
+                if "安全验证" in str(e):
+                    raise
+                print(f"WeChat direct fetch failed: {e}")
+
+        # 2. 常规站点优先尝试 Jina Reader 接口（需剥离元数据头并校验绝非空壳/验证页）
+        if not content and not is_wechat:
+            try:
+                jina_url = f"https://r.jina.ai/{url}"
+                async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
+                    resp = await client.get(jina_url, headers={"X-No-Cache": "true", **self.headers})
+                    if resp.status_code == 200 and len(resp.text) > 100:
+                        j_title, j_author, j_body = self._clean_jina_output(resp.text)
+                        err = self._is_junk_shell(j_title, j_body)
+                        if not err:
+                            title = j_title or title
+                            author = j_author or author
+                            content = j_body
+                        else:
+                            junk_reason = err
+                            print(f"Jina returned unusable shell page, falling back to direct fetch: {err}")
+            except Exception as e:
+                print(f"Jina Reader fetch failed: {e}")
+
+        # 3. 降级直连 HTML + trafilatura（保留 data-src 图片与 markdown 输出格式）
+        if not content:
+            try:
+                async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
                     resp = await client.get(url, headers=self.headers)
                     if resp.status_code == 200:
                         html = resp.text
-                        soup = BeautifulSoup(html, "html.parser")
-                        if not title and soup.title:
-                            title = soup.title.get_text(strip=True)
-                        if not author:
-                            author_meta = soup.find("meta", {"name": "author"}) or soup.find("meta", {"property": "article:author"})
-                            if author_meta and author_meta.get("content"):
-                                author = author_meta.get("content").strip()
-                        extracted = trafilatura.extract(html, include_images=True, include_links=False)
-                        if extracted:
-                            content = extracted
+                        if is_wechat:
+                            w_title, w_author, w_body = self._extract_wechat_article(html)
+                            title = w_title or title
+                            author = w_author or author
+                            if w_body:
+                                junk_reason = self._is_junk_shell(title, w_body)
+                                if not junk_reason:
+                                    content = w_body
+                        if not content:
+                            soup = BeautifulSoup(html, "html.parser")
+                            for im in soup.find_all("img"):
+                                if not im.get("src") and im.get("data-src"):
+                                    im["src"] = im.get("data-src")
+                            if not title and soup.title:
+                                title = soup.title.get_text(strip=True)
+                            if not author:
+                                author_meta = soup.find("meta", {"name": "author"}) or soup.find("meta", {"property": "article:author"})
+                                if author_meta and author_meta.get("content"):
+                                    author = author_meta.get("content").strip()
+                            extracted = trafilatura.extract(str(soup), include_images=True, include_links=False, output_format="markdown")
+                            if extracted:
+                                err = self._is_junk_shell(title, extracted)
+                                if not err:
+                                    content = extracted
+                                elif not junk_reason:
+                                    junk_reason = err
             except Exception as e:
+                if "安全验证" in str(e):
+                    raise
                 print(f"Trafilatura fallback failed: {e}")
 
         if not content:
-            raise Exception("未能成功解析该链接的内容，请检查链接有效性或直接手动粘贴正文。")
+            raise Exception(junk_reason or "未能成功解析该链接的内容，请检查链接有效性或直接手动粘贴正文。")
 
         # 图片防盗链下载并转存本地
         content, local_images = await self._localize_images(content, url)

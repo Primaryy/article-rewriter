@@ -505,12 +505,12 @@
         </div>
 
         <!-- 导出与同步按钮 -->
-        <div class="flex items-center gap-2">
-          <button onclick="copyRichText()" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
-            一键复制头条带图富文本
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="copyContentButton" onclick="copyRichText()" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer whitespace-nowrap shrink-0">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+            <span id="copyContentButtonText">一键复制头条带图富文本</span>
           </button>
-          <button onclick="exportMarkdown()" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--card)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors">
+          <button onclick="exportMarkdown()" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--card)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors whitespace-nowrap shrink-0 cursor-pointer">
             导出 MD
           </button>
         </div>
@@ -914,7 +914,7 @@
   </div>
 
   <!-- 全局轻量 Toast 消息通知 -->
-  <div id="toast" class="fixed bottom-6 right-6 z-50 bg-neutral-900/90 text-white border border-white/10 px-4 py-2.5 rounded-xl shadow-2xl text-xs flex items-center gap-2 transform translate-y-16 opacity-0 transition-all duration-300 pointer-events-none">
+  <div id="toast" style="position:fixed;bottom:24px;right:24px;z-index:9999;background:rgba(23,23,23,0.94);color:#ffffff;padding:10px 16px;border-radius:12px;font-size:12px;display:flex;align-items:center;gap:8px;opacity:0;transform:translateY(64px);transition:all 0.25s ease;pointer-events:none;box-shadow:0 20px 25px -5px rgba(0,0,0,0.25);border:1px solid rgba(255,255,255,0.12);" class="fixed bottom-6 right-6 z-50 bg-neutral-900/90 text-white border border-white/10 px-4 py-2.5 rounded-xl shadow-2xl text-xs flex items-center gap-2 transform translate-y-16 opacity-0 transition-all duration-300 pointer-events-none">
     <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
     <span id="toastMsg">通知文本</span>
   </div>
@@ -925,6 +925,8 @@
     let currentParsedData = { title: "", content: "" };
     let currentRewrittenData = { titles: [], selectedTitle: "", content: "", wordCount: 0 };
     let currentAuditData = null;
+    let toastTimer = null;
+    let copyButtonFeedbackTimer = null;
 
     // 页面初次加载时读取配置
     window.addEventListener("DOMContentLoaded", async () => {
@@ -933,11 +935,137 @@
 
     function showToast(msg) {
       const toast = document.getElementById('toast');
-      document.getElementById('toastMsg').innerText = msg;
+      const msgEl = document.getElementById('toastMsg');
+      if (!toast || !msgEl) return;
+      msgEl.innerText = msg;
       toast.classList.remove('translate-y-16', 'opacity-0');
-      setTimeout(() => {
+      toast.style.opacity = '1';
+      toast.style.transform = 'translateY(0)';
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
         toast.classList.add('translate-y-16', 'opacity-0');
-      }, 2500);
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(64px)';
+      }, 2800);
+    }
+
+    function escapeClipboardHtml(value) {
+      return String(value || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function execCopyHtml(html) {
+      const container = document.createElement("div");
+      container.contentEditable = "true";
+      container.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0;pointer-events:none;user-select:text;-webkit-user-select:text;";
+      container.innerHTML = html;
+      document.body.appendChild(container);
+      const selection = window.getSelection();
+      try {
+        const range = document.createRange();
+        range.selectNodeContents(container);
+        selection.removeAllRanges();
+        selection.addRange(range);
+        return document.execCommand("copy");
+      } catch (e) {
+        return false;
+      } finally {
+        if (selection) selection.removeAllRanges();
+        container.remove();
+      }
+    }
+
+    function execCopyText(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0;pointer-events:none;user-select:text;-webkit-user-select:text;";
+      document.body.appendChild(ta);
+      try {
+        ta.focus({ preventScroll: true });
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        return document.execCommand("copy");
+      } catch (e) {
+        return false;
+      } finally {
+        ta.remove();
+      }
+    }
+
+    async function copyToClipboard({ html = "", text = "" }) {
+      const plain = String(text || "");
+      const rich = String(html || "");
+      const policyAllowsClipboard = !document.permissionsPolicy || document.permissionsPolicy.allowsFeature("clipboard-write") !== false;
+      const canUseAsyncClipboard =
+        window.isSecureContext &&
+        typeof navigator !== "undefined" &&
+        Boolean(navigator.clipboard) &&
+        document.hasFocus() &&
+        policyAllowsClipboard;
+
+      if (canUseAsyncClipboard) {
+        if (rich && typeof navigator.clipboard.write === "function" && typeof window.ClipboardItem === "function") {
+          try {
+            await navigator.clipboard.write([
+              new ClipboardItem({
+                "text/html": new Blob([rich], { type: "text/html" }),
+                "text/plain": new Blob([plain], { type: "text/plain" })
+              })
+            ]);
+            return { ok: true, mode: "rich" };
+          } catch (e) {
+            // 回退至通用选区 / 纯文本兜底
+          }
+        }
+        if (!rich && typeof navigator.clipboard.writeText === "function") {
+          try {
+            await navigator.clipboard.writeText(plain);
+            return { ok: true, mode: "plain" };
+          } catch (e) {
+            // 回退至 execCommand 兜底
+          }
+        }
+      }
+
+      if (rich && execCopyHtml(rich)) {
+        return { ok: true, mode: "rich" };
+      }
+
+      if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function" && window.isSecureContext) {
+        try {
+          await navigator.clipboard.writeText(plain);
+          return { ok: true, mode: "plain" };
+        } catch (e) {
+          // 回退至 textarea 兜底
+        }
+      }
+
+      if (plain && execCopyText(plain)) {
+        return { ok: true, mode: "plain" };
+      }
+
+      return { ok: false, mode: "none" };
+    }
+
+    function buildArticleClipboardHtml(articleEl, title) {
+      const clone = articleEl.cloneNode(true);
+      clone.querySelectorAll(".hidden").forEach(el => el.remove());
+      clone.querySelectorAll("img").forEach(img => {
+        img.removeAttribute("onerror");
+        const src = img.getAttribute("src") || "";
+        if (src.startsWith("/") && window.location.origin && window.location.origin.startsWith("http")) {
+          img.setAttribute("src", window.location.origin + src);
+        }
+        img.style.maxWidth = "100%";
+        img.style.height = "auto";
+        img.style.display = "block";
+      });
+      return `<h1>${escapeClipboardHtml(title)}</h1>${clone.innerHTML}`;
     }
 
     function toggleSeparateImageConfig() {
@@ -1441,21 +1569,23 @@
           span.className = "px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 text-[10px] font-semibold border border-blue-500/20 cursor-pointer hover:bg-blue-500/20";
           span.innerText = t;
           span.title = "点击复制该标签";
-          span.onclick = () => {
-            navigator.clipboard.writeText(t);
-            showToast(`已复制标签: ${t}`);
+          span.onclick = async () => {
+            const res = await copyToClipboard({ text: t });
+            showToast(res.ok ? `已复制标签: ${t}` : "复制失败，请手动选中标签复制");
           };
           tagsEl.appendChild(span);
         });
       }
     }
 
-    function copySummaryText() {
-      const txt = document.getElementById('toutiaoSummary').innerText;
-      if (txt) {
-        navigator.clipboard.writeText(txt);
-        showToast("📋 已复制头条发文摘要！可在后台摘要框直接粘贴");
+    async function copySummaryText() {
+      const txt = (document.getElementById('toutiaoSummary')?.innerText || '').trim();
+      if (!txt) {
+        showToast("暂无可复制的摘要内容");
+        return;
       }
+      const res = await copyToClipboard({ text: txt });
+      showToast(res.ok ? "📋 已复制头条发文摘要！可在后台摘要框直接粘贴" : "复制失败，请手动选中摘要复制");
     }
 
     // 渲染标题列表
@@ -1866,15 +1996,14 @@
       });
     }
 
-    function copyExecutionLogs() {
+    async function copyExecutionLogs() {
       if (!latestExecutionLogs || latestExecutionLogs.length === 0) {
         showToast("暂无可复制的执行日志");
         return;
       }
       const text = latestExecutionLogs.map(l => `[${l.timestamp}] [${l.stage.toUpperCase()}] ${l.title} - ${l.message}`).join('\n');
-      navigator.clipboard.writeText(text).then(() => {
-        showToast("📋 全流程执行日志已复制到剪贴板！");
-      });
+      const res = await copyToClipboard({ text });
+      showToast(res.ok ? "📋 全流程执行日志已复制到剪贴板！" : "复制失败，请手动选中日志复制");
     }
 
     function switchRightTab(tab) {
@@ -1911,27 +2040,42 @@
     // 一键复制头条带图富文本
     async function copyRichText() {
       const articleEl = document.getElementById('articleBody');
-      const title = document.getElementById('currentArticleTitle').innerText;
-      if (!articleEl || !currentRewrittenData.content) {
+      const titleEl = document.getElementById('currentArticleTitle');
+      const title = (titleEl?.innerText || "").trim();
+      const plainBody = (currentRewrittenData.content || "").trim();
+      if (!articleEl || !plainBody) {
         showToast("暂无可复制的正文内容");
         return;
       }
 
-      const htmlContent = `<h1>${title}</h1>` + articleEl.innerHTML;
-      try {
-        const blobHtml = new Blob([htmlContent], { type: "text/html" });
-        const blobText = new Blob([title + "\n\n" + currentRewrittenData.content], { type: "text/plain" });
-        await navigator.clipboard.write([
-          new ClipboardItem({
-            "text/html": blobHtml,
-            "text/plain": blobText
-          })
-        ]);
-        showToast("📋 已复制带图富文本！去今日头条后台发文框直接 Ctrl + V 粘贴即可！");
-      } catch (e) {
-        // 兜底回退纯文本
-        navigator.clipboard.writeText(title + "\n\n" + currentRewrittenData.content);
-        showToast("已复制纯文本至剪贴板");
+      const htmlContent = buildArticleClipboardHtml(articleEl, title);
+      const res = await copyToClipboard({
+        html: htmlContent,
+        text: title + "\n\n" + plainBody
+      });
+
+      const btnTextEl = document.getElementById('copyContentButtonText');
+      if (res.ok) {
+        if (btnTextEl) {
+          if (!btnTextEl.textContent.startsWith("✓")) {
+            btnTextEl.dataset.baseLabel = btnTextEl.textContent;
+          }
+          btnTextEl.textContent = res.mode === "rich" ? "✓ 已复制富文本" : "✓ 已复制纯文本";
+          if (copyButtonFeedbackTimer) clearTimeout(copyButtonFeedbackTimer);
+          copyButtonFeedbackTimer = setTimeout(() => {
+            const labelEl = document.getElementById('copyContentButtonText');
+            if (labelEl) {
+              labelEl.textContent = labelEl.dataset.baseLabel || "一键复制头条带图富文本";
+            }
+          }, 2000);
+        }
+        if (res.mode === "rich") {
+          showToast("📋 已复制带图富文本！去今日头条后台发文框直接 Ctrl + V 粘贴即可！");
+        } else {
+          showToast("已复制纯文本至剪贴板");
+        }
+      } else {
+        showToast("复制失败：请检查浏览器剪贴板权限，或手动选中正文 Ctrl+C 复制");
       }
     }
 

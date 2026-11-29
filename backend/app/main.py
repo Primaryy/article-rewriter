@@ -12,16 +12,19 @@ from typing import Callable, Optional
 from .config import load_config, save_config, AppConfig, STORAGE_DIR, IMAGES_DIR
 from .schemas import (
     ParseRequest, ParseResponse,
+    TopicResolveRequest, TopicResolveResponse,
     RewriteRequest, RewriteResponse,
     AuditResponse, FixRequest, FixResponse,
+    InsertImagesRequest, InsertImagesResponse,
     HotspotItem, HotspotListResponse, HotspotConfig, PushLogItem,
-    ExecutionLogItem
+    ExecutionLogItem, SimilarityCheckRequest, SimilarityCheckResponse
 )
 from .services.scraper import ArticleScraper
 from .services.rewriter import ArticleRewriter
 from .services.image_generator import AIImageSynthesizer
 from .services.auditor import ArticleAuditor
 from .services.hotspot import HotspotService
+from .services.similarity_checker import check_platform_similarity
 from .services.official_watch import router as official_watch_router, service as official_watch_service
 
 app = FastAPI(title="智写头条 · AI文章转写与质检工作台", version="1.0.0")
@@ -53,14 +56,13 @@ async def startup_event():
 
 
 async def official_watch_scheduler_loop():
+    await asyncio.sleep(5)
     while True:
         try:
-            await official_watch_service.run_hot_topics(hotspot_svc)
-            if official_watch_service.sources():
-                await official_watch_service.scan()
+            await official_watch_service.scheduled_tick(hotspot_svc)
         except Exception as e:
             print(f"[OfficialWatch] 定时检查异常: {e}")
-        await asyncio.sleep(30 * 60)
+        await asyncio.sleep(60)
 
 
 async def hotspot_scheduler_loop():
@@ -146,6 +148,17 @@ async def parse_article(req: ParseRequest):
         raise HTTPException(status_code=400, detail="请提供文章 URL 或直接输入正文内容")
 
 
+@app.post("/api/check-similarity", response_model=SimilarityCheckResponse)
+async def check_similarity_before_rewrite(req: SimilarityCheckRequest):
+    """转写前检验头条平台及本地记录是否已有相似文章与首发时效性"""
+    res = await check_platform_similarity(
+        title=req.title,
+        content=req.content,
+        source_url=req.source_url or "",
+    )
+    return SimilarityCheckResponse(**res)
+
+
 # 3. 智能转写与配图流水线核心（支持流式实时推送与传统阻塞返回）
 async def execute_rewrite_pipeline(req: RewriteRequest, on_log: Optional[Callable] = None) -> RewriteResponse:
     logs: List[ExecutionLogItem] = []
@@ -168,31 +181,69 @@ async def execute_rewrite_pipeline(req: RewriteRequest, on_log: Optional[Callabl
                 pass
 
     try:
+        is_commentary = req.scene == "topic_commentary"
+        is_official = req.scene == "political_authoritative"
+        scene_label = (
+            "官方时政权威文稿" if is_official
+            else (f"话题点评与时评观点（视角：{req.commentary_angle}）" if is_commentary else "大众商业/科技科普资讯")
+        )
+        fmt_label = ("微头条快评" if is_commentary else "微头条短动态") if req.content_type == "micro_headline" else ("深度话题时评" if is_commentary else "文章")
+        action_word = "点评" if is_commentary else "转写"
+
         # 步骤 1: 素材与策略参数解析
         add_log(
             stage="parse",
             level="info",
-            title="[步骤 1/6] 素材与策略参数解析",
-            message=f"已读取输入素材（标题：{req.title[:30]}...），目标格式：{'微头条' if req.content_type == 'micro_headline' else '文章'}，策略模式：{req.quality_tier}，标题风格：{req.title_mode}。"
+            title=f"[步骤 1/6] {'话题依据' if is_commentary else '素材'}与策略参数解析",
+            message=f"已读取{'点评依据' if is_commentary else '输入素材'}（主题：{req.title[:30]}...），目标格式：{fmt_label}，策略模式：{req.quality_tier}，标题风格：{req.title_mode}。"
         )
 
         # 步骤 2: 信源场景识别与引语风控
-        is_official = req.scene == "political_authoritative"
         add_log(
             stage="scene",
-            level="success" if is_official else "info",
-            title="[步骤 2/6] 信源场景与风控策略匹配",
-            message=f"识别为【{'官方时政权威文稿' if is_official else '大众商业/科技科普资讯'}】，按【{'微头条短动态' if req.content_type == 'micro_headline' else '文章'}】格式处理。"
+            level="success" if (is_official or is_commentary) else "info",
+            title="[步骤 2/6] 场景策略与事实边界校验",
+            message=f"识别为【{scene_label}】，按【{fmt_label}】模式创作。"
         )
 
-        # 步骤 3: 头条爆款模型重构生成初稿
+        # 转写前平台相似文章 & 首发时效性校验（0 Token）
+        try:
+            sim_res = await check_platform_similarity(
+                title=req.source_title or req.title,
+                content=req.source_content or req.content,
+            )
+            sim_level = "warning" if sim_res["status"] == "stale" else ("info" if sim_res["status"] == "crowded" else "success")
+            add_log(
+                stage="scene",
+                level=sim_level,
+                title=f"[转写前预检] {sim_res['risk_label']}",
+                message=f"{sim_res['summary']} {sim_res['recommendation']}",
+            )
+            if req.abort_on_duplicate and sim_res["status"] == "stale":
+                err_msg = f"已拦截转写：{sim_res['risk_label']} — {sim_res['summary']} {sim_res['recommendation']}"
+                add_log(
+                    stage="complete",
+                    level="warning",
+                    title="已中止转写（节省大模型额度）",
+                    message=err_msg,
+                )
+                return RewriteResponse(success=False, logs=logs, error=err_msg)
+        except Exception as sim_exc:
+            add_log(
+                stage="scene",
+                level="info",
+                title="[转写前预检] 平台查重跳过",
+                message=f"查重请求异常（不影响继续创作）：{sim_exc}",
+            )
+
+        # 步骤 3: 生成初稿
         add_log(
             stage="rewrite",
             level="info",
-            title=f"[步骤 3/6] 生成{'微头条' if req.content_type == 'micro_headline' else '文章'}初稿",
-            message="正在按所选发布格式组织内容，并核对来源事实..."
+            title=f"[步骤 3/6] 生成{fmt_label}初稿",
+            message="正在结合已知事实依据提炼评论主线与观点论据..." if is_commentary else "正在按所选发布格式组织内容，并核对来源事实..."
         )
-        titles, content, summary, tags, source_note = await rewriter.rewrite(
+        titles, content, summary, tags, source_note, commentary_kit = await rewriter.rewrite_with_metadata(
             title=req.title,
             content=req.content,
             scene=req.scene,
@@ -200,7 +251,11 @@ async def execute_rewrite_pipeline(req: RewriteRequest, on_log: Optional[Callabl
             quality_tier=req.quality_tier,
             source_name=req.source_name or "权威信源",
             include_source_note=req.include_source_note,
-            content_type=req.content_type
+            content_type=req.content_type,
+            commentary_angle=req.commentary_angle,
+            commentary_stance=req.commentary_stance,
+            target_audience=req.target_audience,
+            commentary_platform=req.commentary_platform
         )
 
         selected_title = titles[0] if titles else req.title
@@ -208,7 +263,7 @@ async def execute_rewrite_pipeline(req: RewriteRequest, on_log: Optional[Callabl
             stage="rewrite",
             level="success",
             title="[步骤 3/6] 初稿生成完成",
-            message=f"初稿生成完成，正文约 {len(content)} 字，目标格式：{'微头条' if req.content_type == 'micro_headline' else '文章'}。"
+            message=f"{fmt_label}初稿已生成，正文约 {len(content)} 字。"
         )
 
         # 步骤 4: 双维度 AI 质检初审
@@ -224,7 +279,8 @@ async def execute_rewrite_pipeline(req: RewriteRequest, on_log: Optional[Callabl
             req.scene,
             source_title=req.title,
             source_content=req.content,
-            content_type=req.content_type
+            content_type=req.content_type,
+            commentary_platform=req.commentary_platform
         )
         final_audit = audit_res
 
@@ -260,7 +316,11 @@ async def execute_rewrite_pipeline(req: RewriteRequest, on_log: Optional[Callabl
                     violations=audit_res.violations,
                     diagnosis=audit_res.diagnosis,
                     source_title=req.title,
-                    source_content=req.content
+                    source_content=req.content,
+                    content_type=req.content_type,
+                    commentary_angle=req.commentary_angle,
+                    commentary_stance=req.commentary_stance,
+                    commentary_platform=req.commentary_platform
                 )
                 if fix_res.success:
                     content = fix_res.content
@@ -331,7 +391,10 @@ async def execute_rewrite_pipeline(req: RewriteRequest, on_log: Optional[Callabl
                     image_style=req.image_style,
                     fallback_images=req.fallback_cached_images,
                     image_source_preference=req.image_source_preference,
+                    scene=req.scene,
                     article_title=selected_title,
+                    source_title=req.source_title or req.title,
+                    source_content=req.source_content or req.content,
                     on_log=lambda il: add_log(
                         stage=il.get("stage", "image"),
                         level=il.get("level", "info"),
@@ -360,7 +423,7 @@ async def execute_rewrite_pipeline(req: RewriteRequest, on_log: Optional[Callabl
         add_log(
             stage="complete",
             level="success",
-            title="转写全链路执行完毕",
+            title=f"{action_word}全链路执行完毕",
             message=f"成文交付：字数 {word_count} 字，配图 {len(generated_images)} 张，质检得分 {final_audit.total_score} 分（{'门禁达成 ✅' if final_audit.passed_gate else '待优化 ⚠️'}）。"
         )
 
@@ -373,6 +436,7 @@ async def execute_rewrite_pipeline(req: RewriteRequest, on_log: Optional[Callabl
             summary=summary,
             tags=tags,
             source_note=source_note,
+            commentary_kit=commentary_kit,
             images=generated_images,
             word_count=word_count,
             read_time_minutes=read_time,
@@ -436,7 +500,8 @@ async def audit_article(req: RewriteRequest):
             req.scene,
             source_title=req.source_title or "",
             source_content=req.source_content or "",
-            content_type=req.content_type
+            content_type=req.content_type,
+            commentary_platform=req.commentary_platform
         )
         return res
     except Exception as e:
@@ -457,6 +522,9 @@ async def fix_and_boost_article(req: FixRequest):
             content=req.content,
             scene=req.scene,
             content_type=req.content_type,
+            commentary_angle=req.commentary_angle,
+            commentary_stance=req.commentary_stance,
+            commentary_platform=req.commentary_platform,
             fix_type=req.fix_type,
             violations=req.violations,
             diagnosis=req.diagnosis,
@@ -473,30 +541,90 @@ async def fix_and_boost_article(req: FixRequest):
         )
 
 
+@app.post("/api/insert-images", response_model=InsertImagesResponse)
+async def insert_images_for_article(req: InsertImagesRequest):
+    """为当前已有成文单独执行搜图/生图与图文混排，不重写正文内容"""
+    import re
+    logs: list[ExecutionLogItem] = []
+
+    def add_log(stage: str, level: str, title: str, message: str):
+        logs.append(ExecutionLogItem(
+            timestamp=datetime.datetime.now().strftime("%H:%M:%S"),
+            stage=stage,
+            level=level,
+            title=title,
+            message=message,
+        ))
+
+    base_content = req.content or ""
+    if req.replace_existing:
+        # Strip prior Markdown image blocks cleanly before inserting fresh illustrations.
+        base_content = re.sub(
+            r"\n{0,2}!\[[^\]]*\]\((?:https?://[^\s\)]+|/storage/images/[^\s\)]+)\)(?:\s*\n+\*[^*\n]{0,120}\*)?\n{0,2}",
+            "\n\n",
+            base_content,
+        ).strip()
+        base_content = re.sub(r"\n{3,}", "\n\n", base_content)
+
+    try:
+        updated_content, generated_images, _ = await image_synth.generate_and_insert_images(
+            content=base_content,
+            image_mode=req.image_mode,
+            image_style=req.image_style,
+            fallback_images=req.fallback_cached_images,
+            image_source_preference=req.image_source_preference,
+            scene=req.scene,
+            article_title=req.title,
+            source_title=req.source_title or req.title,
+            source_content=req.source_content or base_content,
+            on_log=lambda il: add_log(
+                stage=il.get("stage", "image"),
+                level=il.get("level", "info"),
+                title=il.get("title", "配图进度"),
+                message=il.get("message", ""),
+            ),
+        )
+        return InsertImagesResponse(
+            success=True,
+            content=updated_content,
+            images=generated_images,
+            logs=logs,
+        )
+    except Exception as e:
+        return InsertImagesResponse(
+            success=False,
+            content=req.content,
+            logs=logs,
+            error=str(e),
+        )
+
+
 # 6. 全网多平台热点雷达与定时推送接口 (参考今日热榜 TopHub 聚合，支持纯长图文文章过滤)
 @app.get("/api/hotspots", response_model=HotspotListResponse)
 async def get_hotspots(
     platform: str = "all",
     filter_type: str = "all",
     kw: str = "",
-    only_articles: bool = True
+    only_articles: bool = True,
+    kind: str = ""
 ):
     try:
         return await hotspot_svc.get_hotspots(
             platform=platform,
             filter_type=filter_type,
             kw=kw,
-            only_articles=only_articles
+            only_articles=only_articles,
+            kind=kind
         )
     except Exception as e:
         return HotspotListResponse(success=False, total=0, updated_at="", only_articles=only_articles, platforms=[], categories=[], items=[], error=str(e))
 
 
 @app.post("/api/hotspots/refresh", response_model=HotspotListResponse)
-async def refresh_hotspots(only_articles: bool = True):
+async def refresh_hotspots(only_articles: bool = True, kind: str = ""):
     try:
         await hotspot_svc.refresh_all_hotspots()
-        return await hotspot_svc.get_hotspots(only_articles=only_articles)
+        return await hotspot_svc.get_hotspots(only_articles=only_articles, kind=kind)
     except Exception as e:
         return HotspotListResponse(success=False, total=0, updated_at="", only_articles=only_articles, categories=[], items=[], error=str(e))
 
@@ -509,6 +637,17 @@ async def get_hotspot_config():
 @app.post("/api/hotspots/config", response_model=HotspotConfig)
 async def update_hotspot_config(cfg: HotspotConfig):
     return hotspot_svc.save_config(cfg)
+
+
+@app.post("/api/hotspots/resolve-topic", response_model=TopicResolveResponse)
+async def resolve_hotspot_topic(req: TopicResolveRequest):
+    return await hotspot_svc.resolve_topic_context(
+        title=req.title,
+        platform_name=req.platform_name,
+        rank=req.rank,
+        hot_value=req.hot_value,
+        abstract=req.abstract,
+    )
 
 
 @app.post("/api/hotspots/push-now")
