@@ -1283,48 +1283,53 @@ class OfficialWatchService:
         if not hot_topics or not articles:
             return []
         existing_list = list(existing_titles or ())
-        matches = []
-        matched_topics = set()
-        used_articles = set()
+        def _prepare_matches_sync() -> Tuple[List[tuple], set[int], List[Any], List[set[str]], List[Dict[str, Any]], set[int]]:
+            local_matches: List[tuple] = []
+            matched_topics: set[int] = set()
+            used_articles: set[int] = set()
 
-        def is_dup_event(title: str) -> bool:
-            return any(_title_similarity(title, old) >= 0.65 for old in existing_list)
+            def is_dup_event(title: str) -> bool:
+                return any(_title_similarity(title, old) >= 0.65 for old in existing_list)
 
-        # Stage 1: direct high-overlap headline matching
-        for topic in hot_topics:
-            if is_dup_event(topic.title):
-                continue
-            ranked = sorted(
-                ((_title_similarity(topic.title, article["title"]), index, article) for index, article in enumerate(articles)),
-                reverse=True,
-            )
-            if ranked and ranked[0][0] >= 0.56 and ranked[0][1] not in used_articles:
-                confidence, index, article = ranked[0]
-                if not is_dup_event(article["title"]):
-                    matches.append((topic, article, confidence))
-                    matched_topics.add(id(topic))
-                    used_articles.add(index)
-
-        # Stage 2: entity/bigram candidate pairs verified via LLM semantics
-        semantic_topics = [topic for topic in hot_topics if id(topic) not in matched_topics and not is_dup_event(topic.title)][:25]
-        article_terms = [_key_terms(article["title"]) for article in articles]
-        candidate_pairs = []
-        article_ids = set()
-        for trend_id, topic in enumerate(semantic_topics):
-            t_terms = _key_terms(topic.title)
-            scored = []
-            for index, article in enumerate(articles):
-                if index in used_articles or is_dup_event(article["title"]):
+            # Stage 1: direct high-overlap headline matching
+            for topic in hot_topics:
+                if is_dup_event(topic.title):
                     continue
-                sim = _title_similarity(topic.title, article["title"])
-                shared_terms = len(t_terms & article_terms[index])
-                evidence = max(sim, min(0.75, shared_terms * 0.14))
-                if sim >= 0.08 or shared_terms >= 1:
-                    scored.append((evidence, sim, shared_terms, index))
-            scored.sort(reverse=True)
-            for evidence, sim, shared_terms, article_id in scored[:2]:
-                candidate_pairs.append({"trend_id": trend_id, "article_id": article_id, "title_evidence": round(evidence, 3)})
-                article_ids.add(article_id)
+                ranked = sorted(
+                    ((_title_similarity(topic.title, article["title"]), index, article) for index, article in enumerate(articles)),
+                    reverse=True,
+                )
+                if ranked and ranked[0][0] >= 0.56 and ranked[0][1] not in used_articles:
+                    confidence, index, article = ranked[0]
+                    if not is_dup_event(article["title"]):
+                        local_matches.append((topic, article, confidence))
+                        matched_topics.add(id(topic))
+                        used_articles.add(index)
+
+            # Stage 2: entity/bigram candidate pairs verified via LLM semantics
+            local_semantic = [topic for topic in hot_topics if id(topic) not in matched_topics and not is_dup_event(topic.title)][:25]
+            local_terms = [_key_terms(article["title"]) for article in articles]
+            local_pairs: List[Dict[str, Any]] = []
+            local_article_ids: set[int] = set()
+            for trend_id, topic in enumerate(local_semantic):
+                t_terms = _key_terms(topic.title)
+                scored = []
+                for index, article in enumerate(articles):
+                    if index in used_articles or is_dup_event(article["title"]):
+                        continue
+                    sim = _title_similarity(topic.title, article["title"])
+                    shared_terms = len(t_terms & local_terms[index])
+                    evidence = max(sim, min(0.75, shared_terms * 0.14))
+                    if sim >= 0.08 or shared_terms >= 1:
+                        scored.append((evidence, sim, shared_terms, index))
+                scored.sort(reverse=True)
+                for evidence, sim, shared_terms, article_id in scored[:2]:
+                    local_pairs.append({"trend_id": trend_id, "article_id": article_id, "title_evidence": round(evidence, 3)})
+                    local_article_ids.add(article_id)
+            return local_matches, used_articles, local_semantic, local_terms, local_pairs, local_article_ids
+
+        # Offload O(N*M) difflib matching to a worker thread so FastAPI event loop stays responsive.
+        matches, used_articles, semantic_topics, article_terms, candidate_pairs, article_ids = await asyncio.to_thread(_prepare_matches_sync)
 
         if not candidate_pairs:
             return matches

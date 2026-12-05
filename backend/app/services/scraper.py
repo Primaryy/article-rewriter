@@ -1,5 +1,7 @@
 import re
 import os
+import json
+import asyncio
 import ipaddress
 import hashlib
 import socket
@@ -52,6 +54,7 @@ MIN_CONTENT_CHARS = 150
 JUNK_PAGE_PATTERNS = [
     r"Weixin Official Accounts Platform",
     r"当前环境异常|完成验证后即可继续访问|wappoc_appmsgcaptcha",
+    r"aliyun_waf_aa|aliyun_waf_bb",
     r"需要允许.{0,8}JavaScript|开启.{0,6}JavaScript|启用.{0,6}JavaScript",
     r"浏览器.{0,10}(不支持|版本过低|升级)",
     r"您访问的页面(不存在|已删除|已下线)|内容(已删除|已下架|不存在)",
@@ -171,7 +174,72 @@ class ArticleScraper:
         return title.strip(), author.strip(), body.strip()
 
     @staticmethod
-    def _extract_wechat_article(html: str) -> Tuple[str, str, str]:
+    def _dom_to_markdown(root_el, *, skip_classes: tuple[str, ...] = ("__bg_gif",)) -> str:
+        """Extract ordered paragraphs, headings, blockquotes, and images from an article DOM subtree."""
+        if not root_el:
+            return ""
+        blocks: List[str] = []
+        seen_imgs = set()
+
+        def emit_img(img_tag):
+            classes = img_tag.get("class") or []
+            if any(sc in classes for sc in skip_classes):
+                return
+            img_url = (img_tag.get("data-src") or img_tag.get("src") or "").strip()
+            if img_url.startswith("//"):
+                img_url = "https:" + img_url
+            if not img_url.startswith(("http://", "https://")) or img_url in seen_imgs:
+                return
+            seen_imgs.add(img_url)
+            alt = (img_tag.get("alt") or "文章配图").strip() or "文章配图"
+            blocks.append(f"![{alt}]({img_url})")
+
+        for node in root_el.descendants:
+            name = getattr(node, "name", None)
+            if name == "img":
+                emit_img(node)
+                continue
+            if name in ("p", "h1", "h2", "h3", "h4", "blockquote", "li"):
+                if node.find(["p", "h1", "h2", "h3", "h4", "blockquote", "li"]):
+                    continue
+                txt = re.sub(r"[ \t\u00a0]+", " ", node.get_text(" ", strip=True)).strip()
+                if not txt:
+                    continue
+                if name in ("h1", "h2", "h3", "h4") and not txt.startswith("## "):
+                    txt = f"## {txt}"
+                if not blocks or blocks[-1] != txt:
+                    blocks.append(txt)
+
+        text_blocks = [b for b in blocks if not b.startswith("![")]
+        if sum(len(b) for b in text_blocks) < 80:
+            fallback_blocks: List[str] = []
+            seen_fb_imgs = set()
+            for sec in root_el.find_all(["section", "div", "p"]):
+                if sec.find(["section", "div", "p"]):
+                    continue
+                for im in sec.find_all("img"):
+                    classes = im.get("class") or []
+                    if any(sc in classes for sc in skip_classes):
+                        continue
+                    u = (im.get("data-src") or im.get("src") or "").strip()
+                    if u.startswith("//"):
+                        u = "https:" + u
+                    if u.startswith(("http://", "https://")) and u not in seen_fb_imgs:
+                        seen_fb_imgs.add(u)
+                        fallback_blocks.append(f"![文章配图]({u})")
+                txt = re.sub(r"[ \t\u00a0]+", " ", sec.get_text(" ", strip=True)).strip()
+                if txt and (not fallback_blocks or fallback_blocks[-1] != txt):
+                    fallback_blocks.append(txt)
+            if sum(len(b) for b in fallback_blocks if not b.startswith("![")) > sum(len(b) for b in text_blocks):
+                blocks = fallback_blocks
+
+        body = "\n\n".join(blocks).strip()
+        if not body:
+            body = re.sub(r"\n{3,}", "\n\n", root_el.get_text("\n\n", strip=True)).strip()
+        return body
+
+    @classmethod
+    def _extract_wechat_article(cls, html: str) -> Tuple[str, str, str]:
         """解析微信公众号文章 DOM（#activity-name / #js_name / #js_content 与 data-src 懒加载图）"""
         if not html:
             return "", "", ""
@@ -205,63 +273,59 @@ class ArticleScraper:
         content_el = soup.select_one("#js_content")
         if not content_el:
             return title, author, ""
+        return title, author, cls._dom_to_markdown(content_el)
 
-        blocks: List[str] = []
-        seen_imgs = set()
-
-        def emit_img(img_tag):
-            classes = img_tag.get("class") or []
-            if "__bg_gif" in classes:
-                return
-            img_url = (img_tag.get("data-src") or img_tag.get("src") or "").strip()
-            if not img_url.startswith(("http://", "https://")) or img_url in seen_imgs:
-                return
-            seen_imgs.add(img_url)
-            alt = (img_tag.get("alt") or "文章配图").strip() or "文章配图"
-            blocks.append(f"![{alt}]({img_url})")
-
-        # 遍历叶子块级节点与图片，保留真实排版顺序
-        for node in content_el.descendants:
-            name = getattr(node, "name", None)
-            if name == "img":
-                emit_img(node)
-                continue
-            if name in ("p", "h1", "h2", "h3", "h4", "blockquote", "li"):
-                # 若嵌套在同级块容器内，避免重复输出；只采集自身直属文字或无子块级段落的文本
-                if node.find(["p", "h1", "h2", "h3", "h4", "blockquote", "li"]):
-                    continue
-                txt = re.sub(r"[ \t\u00a0]+", " ", node.get_text(" ", strip=True)).strip()
-                if not txt:
-                    continue
-                if name in ("h1", "h2", "h3", "h4") and not txt.startswith("## "):
-                    txt = f"## {txt}"
-                if not blocks or blocks[-1] != txt:
-                    blocks.append(txt)
-
-        # 若文章使用深层 <section> 包裹纯文本（无 <p> 标签），回退按 section 段落提取
-        text_blocks = [b for b in blocks if not b.startswith("![")]
-        if sum(len(b) for b in text_blocks) < 80:
-            fallback_blocks: List[str] = []
-            for sec in content_el.find_all(["section", "div", "p"]):
-                if sec.find(["section", "div", "p"]):
-                    continue
-                for im in sec.find_all("img"):
-                    classes = im.get("class") or []
-                    if "__bg_gif" in classes:
-                        continue
-                    u = (im.get("data-src") or im.get("src") or "").strip()
-                    if u.startswith(("http://", "https://")):
-                        fallback_blocks.append(f"![文章配图]({u})")
-                txt = re.sub(r"[ \t\u00a0]+", " ", sec.get_text(" ", strip=True)).strip()
-                if txt and (not fallback_blocks or fallback_blocks[-1] != txt):
-                    fallback_blocks.append(txt)
-            if sum(len(b) for b in fallback_blocks if not b.startswith("![")) > sum(len(b) for b in text_blocks):
-                blocks = fallback_blocks
-
-        body = "\n\n".join(blocks).strip()
-        if not body:
-            body = re.sub(r"\n{3,}", "\n\n", content_el.get_text("\n\n", strip=True)).strip()
+    async def _extract_toutiao_article(self, url: str) -> Tuple[str, str, str]:
+        """Fetch Toutiao article JSON via mobile info endpoint (avoids JS-only PC shell and overseas proxy)."""
+        path = urlparse(url).path or ""
+        m = re.search(r"/(?:article|i|a)/?(\d{10,25})", path)
+        if not m:
+            return "", "", ""
+        gid = m.group(1)
+        mobile_headers = {
+            "User-Agent": (
+                "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) "
+                "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
+            ),
+            "Referer": "https://m.toutiao.com/",
+            "Accept": "application/json, text/plain, */*",
+        }
+        async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
+            resp = await client.get(f"https://m.toutiao.com/i{gid}/info/", headers=mobile_headers)
+            if resp.status_code != 200:
+                return "", "", ""
+            payload = resp.json()
+        data = payload.get("data") or {}
+        title = (data.get("title") or "").strip()
+        media_user = data.get("media_user") if isinstance(data.get("media_user"), dict) else {}
+        author = (media_user.get("screen_name") or data.get("source") or data.get("detail_source") or "").strip()
+        raw_html = (data.get("content") or "").strip()
+        if not raw_html:
+            return title, author, ""
+        soup = BeautifulSoup(raw_html, "html.parser")
+        body = self._dom_to_markdown(soup, skip_classes=())
         return title, author, body
+
+    @staticmethod
+    def _detect_blocked_response(status_code: int, html: str, url: str) -> Optional[str]:
+        """Return an explicit actionable reason when target site blocks server IPs with HTTP 403/WAF/Q&A shell."""
+        host = (urlparse(url).hostname or "").lower()
+        if status_code in (401, 403, 429):
+            site_label = "知乎" if "zhihu.com" in host else ("微博" if "weibo." in host else host)
+            return f"目标站点（{site_label}）对当前服务器返回了访问限制（HTTP {status_code}），无法自动抓取正文；建议改用【话题点评】或在浏览器复制后【手动粘贴】。"
+        snippet = (html or "")[:12000]
+        if "aliyun_waf_aa" in snippet or "aliyun_waf_bb" in snippet:
+            return f"目标站点（{host}）启用了安全防护（WAF 人机校验），服务器无法直抓正文；请改用【手动粘贴】输入正文。"
+        if "qq.com" in host and "window.DATA" in snippet:
+            m = re.search(r"window\.DATA\s*=\s*(\{.*?\})\s*(?:;|</script>)", html or "", re.S)
+            if m:
+                try:
+                    qd = json.loads(m.group(1))
+                    if qd.get("atype") == 232 and not qd.get("content") and len((qd.get("desc") or "").strip()) < 300:
+                        return "该腾讯新闻链接为动态问答聚合卡片（非长文页），未输出完整正文；建议点击【点评】或复制正文到【手动粘贴】框。"
+                except Exception:
+                    pass
+        return None
 
     def detect_official_source(
         self,
@@ -362,16 +426,21 @@ class ArticleScraper:
 
         host = (urlparse(url).hostname or "").lower().rstrip(".")
         is_wechat = host == "mp.weixin.qq.com" or host.endswith(".mp.weixin.qq.com")
+        is_toutiao_article = (
+            (host == "toutiao.com" or host.endswith(".toutiao.com"))
+            and bool(re.search(r"/(?:article|i|a)/?\d{10,25}", urlparse(url).path or ""))
+        )
 
         title = ""
         content = ""
         author = ""
         junk_reason: Optional[str] = None
+        hard_blocked = False
 
-        # 1. 微信公众号文章优先直连解析（r.jina.ai 的境外代理 IP 极易触发微信验证空壳页，且微信原文在 #js_content / #js_name 中）
+        # 1. 微信公众号文章直连解析（避免境外代理触发微信环境异常校验）
         if is_wechat:
             try:
-                async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
+                async with httpx.AsyncClient(timeout=12.0, follow_redirects=True) as client:
                     resp = await client.get(url, headers={**self.headers, "Referer": "https://mp.weixin.qq.com/"})
                     if resp.status_code == 200:
                         w_title, w_author, w_body = self._extract_wechat_article(resp.text)
@@ -386,11 +455,65 @@ class ArticleScraper:
                     raise
                 print(f"WeChat direct fetch failed: {e}")
 
-        # 2. 常规站点优先尝试 Jina Reader 接口（需剥离元数据头并校验绝非空壳/验证页）
+        # 2. 今日头条长文直连移动端 info 接口（秒级获取标题/作者/完整HTML与配图，绕开PC空壳与海外代理超时）
+        if not content and is_toutiao_article:
+            try:
+                t_title, t_author, t_body = await self._extract_toutiao_article(url)
+                title = t_title or title
+                author = t_author or author
+                if t_body:
+                    err = self._is_junk_shell(title, t_body)
+                    if not err:
+                        content = t_body
+                    else:
+                        junk_reason = err
+            except Exception as e:
+                print(f"Toutiao mobile info fetch failed: {e}")
+
+        # 3. 常规站点优先直连 HTML + trafilatura（国内服务器直连仅需 ~1 秒，避免先等 r.jina.ai 死等 15 秒超时）
         if not content and not is_wechat:
             try:
+                async with httpx.AsyncClient(timeout=12.0, follow_redirects=True) as client:
+                    resp = await client.get(url, headers=self.headers)
+                    html = resp.text if resp.status_code == 200 else ""
+                    block_msg = self._detect_blocked_response(resp.status_code, html, url)
+                    if block_msg:
+                        junk_reason = block_msg
+                        hard_blocked = True
+                    elif resp.status_code == 200 and html:
+                        soup = BeautifulSoup(html, "html.parser")
+                        for im in soup.find_all("img"):
+                            if not im.get("src") and im.get("data-src"):
+                                im["src"] = im.get("data-src")
+                        if not title and soup.title:
+                            title = soup.title.get_text(strip=True)
+                        if not author:
+                            author_meta = soup.find("meta", {"name": "author"}) or soup.find("meta", {"property": "article:author"})
+                            if author_meta and author_meta.get("content"):
+                                author = author_meta.get("content").strip()
+                        extracted = await asyncio.to_thread(
+                            trafilatura.extract,
+                            str(soup),
+                            include_images=True,
+                            include_links=False,
+                            output_format="markdown",
+                        )
+                        if extracted:
+                            err = self._is_junk_shell(title, extracted)
+                            if not err:
+                                content = extracted
+                            elif not junk_reason:
+                                junk_reason = err
+            except Exception as e:
+                if "安全验证" in str(e):
+                    raise
+                print(f"Direct HTML fetch failed: {e}")
+
+        # 4. 仅在非明确风控拦截且直连空壳时，短超时兜底 Jina Reader（适配纯前端渲染但可通外网的部署环境）
+        if not content and not is_wechat and not hard_blocked:
+            try:
                 jina_url = f"https://r.jina.ai/{url}"
-                async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
+                async with httpx.AsyncClient(timeout=6.5, follow_redirects=True) as client:
                     resp = await client.get(jina_url, headers={"X-No-Cache": "true", **self.headers})
                     if resp.status_code == 200 and len(resp.text) > 100:
                         j_title, j_author, j_body = self._clean_jina_output(resp.text)
@@ -399,54 +522,15 @@ class ArticleScraper:
                             title = j_title or title
                             author = j_author or author
                             content = j_body
-                        else:
+                        elif not junk_reason:
                             junk_reason = err
-                            print(f"Jina returned unusable shell page, falling back to direct fetch: {err}")
             except Exception as e:
-                print(f"Jina Reader fetch failed: {e}")
-
-        # 3. 降级直连 HTML + trafilatura（保留 data-src 图片与 markdown 输出格式）
-        if not content:
-            try:
-                async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
-                    resp = await client.get(url, headers=self.headers)
-                    if resp.status_code == 200:
-                        html = resp.text
-                        if is_wechat:
-                            w_title, w_author, w_body = self._extract_wechat_article(html)
-                            title = w_title or title
-                            author = w_author or author
-                            if w_body:
-                                junk_reason = self._is_junk_shell(title, w_body)
-                                if not junk_reason:
-                                    content = w_body
-                        if not content:
-                            soup = BeautifulSoup(html, "html.parser")
-                            for im in soup.find_all("img"):
-                                if not im.get("src") and im.get("data-src"):
-                                    im["src"] = im.get("data-src")
-                            if not title and soup.title:
-                                title = soup.title.get_text(strip=True)
-                            if not author:
-                                author_meta = soup.find("meta", {"name": "author"}) or soup.find("meta", {"property": "article:author"})
-                                if author_meta and author_meta.get("content"):
-                                    author = author_meta.get("content").strip()
-                            extracted = trafilatura.extract(str(soup), include_images=True, include_links=False, output_format="markdown")
-                            if extracted:
-                                err = self._is_junk_shell(title, extracted)
-                                if not err:
-                                    content = extracted
-                                elif not junk_reason:
-                                    junk_reason = err
-            except Exception as e:
-                if "安全验证" in str(e):
-                    raise
-                print(f"Trafilatura fallback failed: {e}")
+                print(f"Jina Reader fallback failed: {e}")
 
         if not content:
             raise Exception(junk_reason or "未能成功解析该链接的内容，请检查链接有效性或直接手动粘贴正文。")
 
-        # 图片防盗链下载并转存本地
+        # 图片防盗链并发下载并转存本地
         content, local_images = await self._localize_images(content, url)
 
         # 自动识别官方 vs 非官方
@@ -457,9 +541,8 @@ class ArticleScraper:
     async def _localize_images(self, markdown_or_html: str, source_url: str) -> Tuple[str, List[str]]:
         img_pattern = re.compile(r'!\[([^\]]*)\]\((https?://[^\s\)]+)\)')
         matches = img_pattern.findall(markdown_or_html)
-        
-        local_images = []
-        replaced_content = markdown_or_html
+        if not matches:
+            return markdown_or_html, []
 
         img_headers = dict(self.headers)
         if "weixin.qq.com" in source_url:
@@ -469,31 +552,39 @@ class ArticleScraper:
         elif "toutiao.com" in source_url:
             img_headers["Referer"] = "https://www.toutiao.com/"
 
-        async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
-            for alt, img_url in matches:
-                try:
-                    url_hash = hashlib.md5(img_url.encode("utf-8")).hexdigest()
-                    ext = ".jpg"
-                    if ".png" in img_url.lower():
-                        ext = ".png"
-                    elif ".webp" in img_url.lower():
-                        ext = ".webp"
-                    
-                    filename = f"img_{url_hash}{ext}"
-                    filepath = IMAGES_DIR / filename
+        unique_urls = list(dict.fromkeys(img_url for _, img_url in matches))
+        sem = asyncio.Semaphore(6)
+        url_to_local: Dict[str, str] = {}
 
-                    if not filepath.exists():
-                        resp = await client.get(img_url, headers=img_headers)
-                        if resp.status_code == 200 and len(resp.content) > 1024:
-                            with open(filepath, "wb") as f:
-                                f.write(resp.content)
+        async with httpx.AsyncClient(timeout=8.0, follow_redirects=True) as client:
+            async def fetch_img(img_url: str) -> None:
+                async with sem:
+                    try:
+                        url_hash = hashlib.md5(img_url.encode("utf-8")).hexdigest()
+                        lower_u = img_url.lower()
+                        ext = ".png" if ".png" in lower_u else (".webp" if ".webp" in lower_u else ".jpg")
+                        filename = f"img_{url_hash}{ext}"
+                        filepath = IMAGES_DIR / filename
 
-                    if filepath.exists():
-                        local_path = f"/storage/images/{filename}"
-                        local_images.append(local_path)
-                        replaced_content = replaced_content.replace(f"({img_url})", f"({local_path})")
-                except Exception as e:
-                    print(f"Failed to cache image {img_url}: {e}")
+                        if not filepath.exists():
+                            resp = await client.get(img_url, headers=img_headers)
+                            if resp.status_code == 200 and len(resp.content) > 1024:
+                                filepath.write_bytes(resp.content)
+
+                        if filepath.exists() and filepath.stat().st_size > 1024:
+                            url_to_local[img_url] = f"/storage/images/{filename}"
+                    except Exception as e:
+                        print(f"Failed to cache image {img_url}: {e}")
+
+            await asyncio.gather(*(fetch_img(u) for u in unique_urls))
+
+        replaced_content = markdown_or_html
+        local_images: List[str] = []
+        for u in unique_urls:
+            local_path = url_to_local.get(u)
+            if local_path:
+                local_images.append(local_path)
+                replaced_content = replaced_content.replace(f"({u})", f"({local_path})")
 
         return replaced_content, local_images
 
