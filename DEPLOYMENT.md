@@ -134,7 +134,15 @@ docker compose up -d --build
 docker compose ps
 ```
 
-Compose 将主机 `storage/` 挂载到容器 `/app/storage`，重建镜像不会清除 API 配置、热点数据、推送日志和图片缓存。更改监听端口可在启动前设置 `APP_PORT`，例如 `APP_PORT=8080 docker compose up -d`，然后访问 `http://127.0.0.1:8080`。
+Compose 将主机 `storage/` 挂载到容器 `/app/storage`，重建镜像不会清除 API 配置、热点数据、推送日志和图片缓存。更改监听地址或端口可在启动前设置环境变量或写入 `.env`（已被 `.gitignore` 忽略），例如：
+
+```bash
+# 仅改端口
+APP_PORT=8080 docker compose up -d
+
+# 需要监听全部网卡（注意配合防火墙或反向代理做好访问控制）
+APP_HOST=0.0.0.0 APP_PORT=8000 docker compose up -d
+```
 
 ## 数据备份与恢复
 

@@ -63,24 +63,33 @@ venv\Scripts\python run.py
 ## 📁 目录结构
 
 ```
-D:\AiProject\article-rewriter\
-├── prototype.html       # 独立高保真交互原型
-├── run.py               # 项目一键启动程序
-├── start.bat            # Windows 双击启动批处理
-├── frontend\
-│   └── index.html       # 完整工作台前端界面
-├── backend\
-│   └── app\
-│       ├── main.py      # FastAPI 接口与静态资源挂载
-│       ├── config.py    # 本地配置与持久化
-│       ├── schemas.py   # 数据模型定义
-│       └── services\
-│           ├── scraper.py         # 多源爬虫与图片防盗链转存
-│           ├── llm_client.py      # OpenAI 兼容中转站通信客户端
-│           ├── rewriter.py        # 质量分级转写与头条三段式标题引擎
-│           ├── image_generator.py # 上下文情境生图与自适应插图
-│           └── auditor.py         # 平台合规审 + 读者 90 分门禁 + 一键修复
-└── storage\
-    ├── config.json      # 用户 API 配置
-    └── images\          # 本地缓存与 AI 生成的图片
+article-rewriter/
+├── run.py                    # Windows 一键启动程序
+├── start.bat                 # Windows 双击启动批处理
+├── requirements.txt          # Python 依赖清单
+├── Dockerfile                # 容器镜像构建文件
+├── compose.yaml              # Docker Compose 编排配置
+├── DEPLOYMENT.md             # Windows / systemd / Docker 部署指南
+├── frontend/
+│   ├── index.html            # 创作工作台主界面 (/)
+│   ├── official_watch.html   # 官网文章转写与队列管理 (/official-watch)
+│   └── favicon.svg           # 站点兜底图标
+├── backend/
+│   └── app/
+│       ├── main.py           # FastAPI 接口、静态挂载与后台定时任务
+│       ├── config.py         # 应用配置与持久化 (storage/config.json)
+│       ├── schemas.py        # Pydantic 请求/响应模型定义
+│       └── services/
+│           ├── llm_client.py         # OpenAI 兼容文本与生图客户端
+│           ├── scraper.py            # 多源抓取、头条直连、防盗链转存与官媒识别
+│           ├── similarity_checker.py # 转写前同题/首发时效与历史查重预检
+│           ├── rewriter.py           # 时政转写 / 资讯科普 / 话题点评 / 微头条引擎
+│           ├── auditor.py            # 合规审查 + 4 维 90 分门禁 + 一键提分修复
+│           ├── image_generator.py    # 官媒/全网实拍搜图、视觉核验与 AI 补齐插图
+│           ├── title_utils.py        # 标题清理与字数规范化工具
+│           ├── hotspot.py            # 多平台热榜/热文聚合与定时早报推送
+│           └── official_watch.py     # 官网快讯巡检、热榜语义匹配与自动队列
+└── storage/                  # 运行时数据目录（不纳入 Git）
+    ├── config.json           # API 配置与策略偏好
+    └── images/               # 本地缓存与 AI 生成配图
 ```
