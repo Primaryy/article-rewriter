@@ -232,6 +232,7 @@ class HotspotItem(BaseModel):
     category_label: str = "热门"
     hot_value: str = ""
     comments_count: int = 0
+    likes_count: int = 0
     read_count_est: str = ""
     abstract: str = ""
     article_url: str = ""
@@ -242,6 +243,8 @@ class HotspotItem(BaseModel):
     content_type: str = "article"  # "article" (长图文文章) or "video" (视频/视频事件)
     is_video: bool = False  # 是否为视频或视频话题
     created_at: str = ""
+    published_at: str = ""
+    published_ts: int = 0
 
 
 class HotspotListResponse(BaseModel):

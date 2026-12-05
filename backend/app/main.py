@@ -121,6 +121,24 @@ async def parse_article(req: ParseRequest):
                 official_reason=reason
             )
         except Exception as e:
+            cached = hotspot_svc.find_cached_item_by_url(req.url)
+            cached_abs = str((cached or {}).get("abstract") or "").strip()
+            if len(cached_abs) >= 180:
+                cached_title = str(cached.get("title") or "热点背景全文").strip()
+                is_official, source_name, reason = scraper.detect_official_source(cached_title, cached_abs, url=req.url)
+                word_count = len(cached_abs.replace(" ", "").replace("\n", ""))
+                return ParseResponse(
+                    success=True,
+                    title=cached_title,
+                    content=cached_abs,
+                    word_count=word_count,
+                    image_count=0,
+                    images=[],
+                    source_url=req.url,
+                    is_official=is_official,
+                    detected_source=source_name,
+                    official_reason=f"原链接受访限，已自动加载热榜背景全文（{reason}）",
+                )
             return ParseResponse(
                 success=False,
                 title="",

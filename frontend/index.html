@@ -221,6 +221,15 @@
           <button onclick="filterHotspots('tech_finance', this)" class="hotspot-tab px-2 py-0.5 rounded-md font-medium bg-[var(--content)] text-[var(--muted-foreground)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary)] cursor-pointer whitespace-nowrap shrink-0">科技财经</button>
           <button onclick="filterHotspots('entertainment_life', this)" class="hotspot-tab px-2 py-0.5 rounded-md font-medium bg-[var(--content)] text-[var(--muted-foreground)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary)] cursor-pointer whitespace-nowrap shrink-0">娱乐生活</button>
         </div>
+
+        <!-- 排序项：默认 / 点赞数 / 评论数 / 时间 -->
+        <div id="hotspotSortBar" class="flex flex-wrap items-center gap-1 text-[11px] pt-0.5">
+          <span class="text-[var(--muted-foreground)] mr-0.5 shrink-0">排序:</span>
+          <button type="button" data-sort="default" onclick="setHotspotSort('default')" class="hotspot-sort-btn px-2 py-0.5 rounded-md font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] shadow-sm cursor-pointer whitespace-nowrap">默认</button>
+          <button type="button" data-sort="likes" onclick="setHotspotSort('likes')" class="hotspot-sort-btn px-2 py-0.5 rounded-md font-medium bg-[var(--content)] text-[var(--muted-foreground)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary)] cursor-pointer whitespace-nowrap">点赞数</button>
+          <button type="button" data-sort="comments" onclick="setHotspotSort('comments')" class="hotspot-sort-btn px-2 py-0.5 rounded-md font-medium bg-[var(--content)] text-[var(--muted-foreground)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary)] cursor-pointer whitespace-nowrap">评论数</button>
+          <button type="button" data-sort="time" onclick="setHotspotSort('time')" class="hotspot-sort-btn px-2 py-0.5 rounded-md font-medium bg-[var(--content)] text-[var(--muted-foreground)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary)] cursor-pointer whitespace-nowrap">时间</button>
+        </div>
       </div>
 
       <!-- 选材列表区 -->
@@ -1602,7 +1611,7 @@
       }
     }
 
-    async function handleParse(preserveCommentary = false) {
+    async function handleParse(preserveCommentary = false, suppressFailToast = false) {
       const url = document.getElementById("articleUrl").value.trim();
       if (!url) { showToast("请先输入文章链接"); return false; }
 
@@ -1636,11 +1645,11 @@
           showToast(isOfficial ? `已载入官方稿件【${detectedSource}】` : "文章抓取成功");
           return true;
         } else {
-          showToast("解析失败：" + (data.error || "未知错误"));
+          if (!suppressFailToast) showToast("解析失败：" + (data.error || "未知错误"));
           return false;
         }
       } catch (e) {
-        showToast("抓取异常：" + e.message);
+        if (!suppressFailToast) showToast("抓取异常：" + e.message);
         return false;
       } finally {
         text.innerText = "抓取";
@@ -2438,6 +2447,7 @@
     let currentHotspotPlatform = "all";
     let currentOfficialPoolSource = "all";
     let currentHotspotFilter = "all";
+    let currentHotspotSort = "default"; // 'default' | 'likes' | 'comments' | 'time'
     let currentHotspotKeyword = "";
     let currentMainNav = "hotspot_articles"; // 'hotspot_articles' | 'hotspot_topics' | 'official_pool'
     let currentHotspotView = "stream";
@@ -2505,15 +2515,18 @@
 
       const viewToggle = document.getElementById("hotspotViewToggleWrap");
       const filterArea = document.getElementById("hotspotFilterArea");
+      const sortBar = document.getElementById("hotspotSortBar");
       if (targetNav === "official_pool") {
         if (viewToggle) viewToggle.classList.add("hidden");
         if (filterArea) filterArea.classList.add("hidden");
+        if (sortBar) sortBar.classList.add("hidden");
         renderOfficialPoolSidebar();
         return;
       }
 
       if (viewToggle) viewToggle.classList.remove("hidden");
       if (filterArea) filterArea.classList.toggle("hidden", currentHotspotView === "board");
+      if (sortBar) sortBar.classList.toggle("hidden", currentHotspotView === "board");
       if (switched) currentHotspotPlatform = "all";
 
       const modeItems = getActiveModeItems(targetNav);
@@ -2640,6 +2653,7 @@
       document.getElementById("viewBtnBoard").className = `${view === "board" ? "seg-active" : "seg-idle"} px-1.5 py-1 rounded cursor-pointer`;
       document.getElementById("hotspotPlatformContainer").classList.toggle("hidden", view === "board");
       document.getElementById("hotspotFilterArea").classList.toggle("hidden", view === "board");
+      document.getElementById("hotspotSortBar")?.classList.toggle("hidden", view === "board");
       if (view === "board") renderTopHubBoard();
       else renderFilteredHotspots();
     }
@@ -2703,7 +2717,7 @@
     function filterItemsByCategory(items, cat) {
       if (cat === "all") return items;
       if (cat === "official") return items.filter(i => i.is_official || i.category === "news_political");
-      if (cat === "viral") return items.filter(i => !i.is_official && (i.comments_count >= 12 || i.badge_type === "viral" || i.rank <= 3));
+      if (cat === "viral") return items.filter(i => !i.is_official && (i.comments_count >= 12 || i.likes_count >= 100 || i.badge_type === "viral" || i.rank <= 3));
       if (cat === "tech_finance") return items.filter(i => ["news_tech", "news_finance"].includes(i.category) || ["36kr", "huxiu"].includes(i.platform));
       if (cat === "entertainment_life") return items.filter(i => ["news_entertainment", "health", "life"].includes(i.category) || ["bilibili", "douyin"].includes(i.platform));
       return items;
@@ -2739,6 +2753,17 @@
       else renderFilteredHotspots();
     }
 
+    function setHotspotSort(sortBy) {
+      currentHotspotSort = ["default", "likes", "comments", "time"].includes(sortBy) ? sortBy : "default";
+      document.querySelectorAll(".hotspot-sort-btn").forEach(btn => {
+        const active = btn.getAttribute("data-sort") === currentHotspotSort;
+        btn.className = active
+          ? "hotspot-sort-btn px-2 py-0.5 rounded-md font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] shadow-sm cursor-pointer whitespace-nowrap"
+          : "hotspot-sort-btn px-2 py-0.5 rounded-md font-medium bg-[var(--content)] text-[var(--muted-foreground)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary)] cursor-pointer whitespace-nowrap";
+      });
+      renderFilteredHotspots();
+    }
+
     function renderFilteredHotspots() {
       let items = getActiveModeItems(currentMainNav);
       if (currentHotspotPlatform !== "all") items = items.filter(i => i.platform === currentHotspotPlatform);
@@ -2746,6 +2771,17 @@
       const kw = currentHotspotKeyword.toLowerCase();
       if (kw) {
         items = items.filter(i => [i.title, i.source, i.platform_name, i.abstract].some(v => v && v.toLowerCase().includes(kw)));
+      }
+      if (currentHotspotSort === "likes") {
+        items = [...items].sort((a, b) => (Number(b.likes_count || 0) - Number(a.likes_count || 0)) || (Number(b.comments_count || 0) - Number(a.comments_count || 0)) || ((a.rank || 999) - (b.rank || 999)));
+      } else if (currentHotspotSort === "comments") {
+        items = [...items].sort((a, b) => (Number(b.comments_count || 0) - Number(a.comments_count || 0)) || (Number(b.likes_count || 0) - Number(a.likes_count || 0)) || ((a.rank || 999) - (b.rank || 999)));
+      } else if (currentHotspotSort === "time") {
+        items = [...items].sort((a, b) => {
+          const tsDiff = Number(b.published_ts || 0) - Number(a.published_ts || 0);
+          if (tsDiff !== 0) return tsDiff;
+          return (a.rank || 999) - (b.rank || 999);
+        });
       }
       renderHotspotList(items);
     }
@@ -2770,6 +2806,7 @@
         const searchUrl = `https://so.toutiao.com/search?keyword=${encTitle}&pd=synthesis`;
         const titleAction = isTopic ? `commentOnHotspot(${idx}, true)` : `importAndRewrite('${safeUrl}', '${encTitle}', false)`;
         const safeLink = safeHttpUrl(item.article_url) || "#";
+        const pubShort = item.published_at ? String(item.published_at).slice(5, 16) : "";
 
         div.innerHTML = `
           <div class="flex items-center justify-between gap-2 text-[11px] text-[var(--muted-foreground)]">
@@ -2778,11 +2815,26 @@
               <span class="truncate">${escHtml(item.platform_icon || "")} ${escHtml(item.platform_name || item.source || "")}</span>
               ${item.is_official && !isTopic ? `<span class="px-1 rounded bg-[var(--primary-soft)] border border-[var(--border)] text-[10px] text-[var(--primary)] font-semibold">官方</span>` : ""}
             </div>
-            ${item.hot_value ? `<span class="text-[10px] shrink-0">${escHtml(item.hot_value)}</span>` : ""}
+            ${(() => {
+              const hv = String(item.hot_value || "").trim();
+              const likes = Number(item.likes_count || 0);
+              const comments = Number(item.comments_count || 0);
+              let metricText = hv;
+              if (!metricText && (likes > 0 || comments > 0)) {
+                const parts = [];
+                if (likes > 0) parts.push(`${likes >= 10000 ? (likes / 10000).toFixed(1) + "万" : likes}赞`);
+                if (comments > 0) parts.push(`${comments >= 10000 ? (comments / 10000).toFixed(1) + "万" : comments}评`);
+                metricText = parts.join(" · ");
+              }
+              return metricText ? `<span class="text-[10.5px] font-medium whitespace-nowrap shrink-0">${escHtml(metricText)}</span>` : "";
+            })()}
           </div>
           <div onclick="${titleAction}" class="text-xs font-semibold leading-snug text-[var(--foreground)] line-clamp-2 cursor-pointer hover:text-[var(--primary)] hover:underline">${escHtml(item.title)}</div>
-          <div class="flex items-center justify-between pt-1 text-[11px]">
-            <a href="${escHtml(safeLink)}" target="_blank" class="text-[var(--muted-foreground)] hover:text-[var(--primary)] hover:underline">${isTopic ? "话题页" : "原文"} ↗</a>
+          <div class="flex items-center justify-between pt-1 text-[11px] gap-1">
+            <div class="flex items-center gap-1.5 min-w-0 text-[var(--muted-foreground)]">
+              <a href="${escHtml(safeLink)}" target="_blank" class="hover:text-[var(--primary)] hover:underline shrink-0">${isTopic ? "话题页" : "原文"} ↗</a>
+              ${pubShort ? `<span class="text-[10px] truncate">${escHtml(pubShort)}</span>` : ""}
+            </div>
             <div class="flex items-center gap-1">
               ${isTopic ? `
                 <a href="${searchUrl}" target="_blank" class="btn-secondary px-1.5 py-0.5 rounded text-[11px]">搜</a>
@@ -2818,11 +2870,11 @@
         item.abstract ? `【热榜梗概】：${item.abstract}` : ""
       ].filter(Boolean).join("\n");
 
-      if (!isTopic && item.article_url) {
+      if (!isTopic && item.article_url && !/^https?:\/\/(?:www\.)?zhihu\.com\/(?:question|pin)\//i.test(item.article_url)) {
         document.getElementById("articleUrl").value = item.article_url;
         switchInputMode("url");
         showToast("正在抓取报道作为点评事实底座...");
-        const parsedOk = await handleParse(true);
+        const parsedOk = await handleParse(true, true);
         if (parsedOk) {
           if (autoGenerate) await handleStartTransform();
           return;
@@ -2881,12 +2933,45 @@
 
     async function importAndRewrite(articleUrl, encodedTitle, autoTransform = false) {
       if (isHotspotTopicOnlyUrl(articleUrl)) return pasteFromTopic(encodedTitle);
+      const cleanTitle = decodeURIComponent(encodedTitle || "");
+      const matchedItem =
+        displayedHotspots.find(i => i.article_url === articleUrl) ||
+        allHotspotItems.find(i => i.article_url === articleUrl);
+      const richAbstract = String(matchedItem?.abstract || "").trim();
+      const isZhihuQuestionOrPin = /^https?:\/\/(?:www\.)?zhihu\.com\/(?:question|pin)\//i.test(articleUrl || "");
+
+      const importFromAbstract = async () => {
+        switchInputMode("text");
+        switchScene("general_info");
+        document.getElementById("manualTitle").value = matchedItem.title || cleanTitle;
+        document.getElementById("manualContent").value = richAbstract;
+        handleManualParse();
+        showToast(`已载入热榜背景全文（${richAbstract.length}字）`);
+        if (autoTransform && currentParsedData?.content) {
+          await handleStartTransform();
+        }
+      };
+
+      // 知乎问答/想法链接直连必 403：优先复用热榜已抓取的完整背景正文，否则自动聚合同题新闻依据
+      if (isZhihuQuestionOrPin) {
+        if (richAbstract.length >= 180) return importFromAbstract();
+        if (matchedItem) return commentOnHotspotItem(matchedItem, autoTransform);
+      }
+
       document.getElementById("articleUrl").value = articleUrl;
       switchInputMode("url");
-      showToast(`正在抓取【${decodeURIComponent(encodedTitle).slice(0, 18)}】...`);
-      await handleParse();
-      if (autoTransform && currentParsedData?.content) {
-        await handleStartTransform();
+      showToast(`正在抓取【${cleanTitle.slice(0, 18)}】...`);
+      const parsedOk = await handleParse(false, Boolean(matchedItem));
+      if (parsedOk) {
+        if (autoTransform && currentParsedData?.content) {
+          await handleStartTransform();
+        }
+        return;
+      }
+
+      if (matchedItem) {
+        if (richAbstract.length >= 180) return importFromAbstract();
+        return commentOnHotspotItem(matchedItem, autoTransform);
       }
     }
 

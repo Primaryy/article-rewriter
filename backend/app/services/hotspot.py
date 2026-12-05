@@ -12,6 +12,7 @@ from bs4 import BeautifulSoup
 from ..schemas import HotspotItem, HotspotListResponse, HotspotConfig, PushLogItem, PlatformOption, TopicResolveResponse
 from ..config import STORAGE_DIR
 from .scraper import ArticleScraper
+BEIJING_TZ = datetime.timezone(datetime.timedelta(hours=8))
 HOTSPOTS_CACHE_FILE = STORAGE_DIR / "hotspots.json"
 HOTSPOT_CONFIG_FILE = STORAGE_DIR / "hotspot_config.json"
 PUSH_LOGS_FILE = STORAGE_DIR / "push_logs.json"
@@ -121,6 +122,30 @@ class HotspotService:
         return str(val).strip()
 
     @staticmethod
+    def _format_pub_ts(ts_val: Any) -> tuple[int, str]:
+        """Convert Unix seconds/milliseconds or ISO date to (epoch_sec, 'YYYY-MM-DD HH:MM' Beijing time)."""
+        if not ts_val:
+            return 0, ""
+        try:
+            if isinstance(ts_val, (int, float)) or str(ts_val).strip().isdigit():
+                ts_num = int(float(ts_val))
+                if ts_num > 10_000_000_000:
+                    ts_num //= 1000
+                if ts_num > 1_000_000_000:
+                    dt = datetime.datetime.fromtimestamp(ts_num, tz=BEIJING_TZ)
+                    return ts_num, dt.strftime("%Y-%m-%d %H:%M")
+            raw = str(ts_val).strip()
+            if raw:
+                dt = datetime.datetime.fromisoformat(raw.replace("Z", "+00:00"))
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=BEIJING_TZ)
+                bjt = dt.astimezone(BEIJING_TZ)
+                return int(dt.timestamp()), bjt.strftime("%Y-%m-%d %H:%M")
+        except Exception:
+            pass
+        return 0, ""
+
+    @staticmethod
     def _extract_newsnow_heat(extra: Any) -> str:
         if not isinstance(extra, dict):
             return ""
@@ -153,6 +178,9 @@ class HotspotService:
                         continue
                     extra = entry.get("extra") or {}
                     abstract = extra.get("hover", "") if isinstance(extra, dict) else ""
+                    pub_ts, pub_at = self._format_pub_ts(
+                        entry.get("pubDate") or (extra.get("date") if isinstance(extra, dict) else None)
+                    )
                     is_official, official_name, reason = self.scraper.detect_official_source(title, abstract, url=url)
                     is_video = source_id in {"bilibili", "douyin"}
                     items.append(HotspotItem(
@@ -176,6 +204,8 @@ class HotspotService:
                         content_type="video" if is_video else ("topic" if (source_id in TOPIC_ONLY_PLATFORMS or TOPIC_ONLY_URL_RE.search(url)) else "article"),
                         is_video=is_video,
                         created_at=datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
+                        published_at=pub_at,
+                        published_ts=pub_ts,
                     ))
                 return items
             except Exception as e:
@@ -266,9 +296,24 @@ class HotspotService:
             print(f"Fetch Toutiao hot board error: {e}")
         return items
 
+    @staticmethod
+    def _format_metric_num(val: int) -> str:
+        if val >= 10000:
+            return f"{val / 10000:.1f}万"
+        return str(val)
+
+    @classmethod
+    def _format_engagement_label(cls, likes: int = 0, comments: int = 0) -> str:
+        parts = []
+        if likes > 0:
+            parts.append(f"{cls._format_metric_num(likes)}赞")
+        if comments > 0:
+            parts.append(f"{cls._format_metric_num(comments)}评")
+        return " · ".join(parts)
+
     async def fetch_toutiao_articles(self, client: httpx.AsyncClient) -> List[HotspotItem]:
-        """抓取今日头条各频道优质高互动长图文文章 (100% 真实图文长文，非视频)"""
-        items = []
+        """抓取今日头条各频道优质高互动长图文文章，并并发补全点赞数与评论数"""
+        items: List[HotspotItem] = []
         categories = [
             ("news_hot", "社会热点"),
             ("news_tech", "科技前沿"),
@@ -276,66 +321,112 @@ class HotspotService:
             ("news_society", "民生热点"),
             ("news_entertainment", "娱乐生活")
         ]
-        seen_ids = set()
-        global_rank = 1
-        for cat_code, cat_label in categories:
+
+        async def fetch_cat(cat_code: str, cat_label: str):
             try:
                 url = f"https://www.toutiao.com/api/pc/feed/?category={cat_code}&utm_source=toutiao"
                 resp = await client.get(url, headers=self.headers, timeout=8)
                 if resp.status_code == 200:
-                    data = resp.json().get("data", [])
-                    for d in data:
-                        genre = d.get("article_genre")
-                        item_id = d.get("item_id")
-                        title = d.get("title", "").strip()
-                        # 严格限制：只保留 article_genre == "article" 的长图文文章，剔除 video, weitoutiao
-                        if genre != "article" or not item_id or not title:
-                            continue
-                        if item_id in seen_ids:
-                            continue
-                        seen_ids.add(item_id)
-
-                        source_name = d.get("source", "今日头条")
-                        comments_cnt = d.get("comments_count", 0)
-                        image_url = d.get("image_url") or (d.get("image_list", [{}])[0].get("url") if d.get("image_list") else None)
-                        article_url = f"https://www.toutiao.com/article/{item_id}/"
-                        raw_abstract = (d.get("abstract") or "").strip()
-
-                        is_official, official_name, reason = self.scraper.detect_official_source(
-                            title=title,
-                            content=raw_abstract,
-                            url=article_url
-                        )
-
-                        hot_val = f"{comments_cnt}评" if comments_cnt > 0 else ""
-                        badge_type = "official" if is_official else ("viral" if comments_cnt >= 20 else "hot")
-
-                        items.append(HotspotItem(
-                            id=f"tt_art_{item_id}",
-                            title=title,
-                            source=official_name if is_official else source_name,
-                            platform="toutiao",
-                            platform_name="今日头条",
-                            platform_icon="🔴",
-                            rank=global_rank,
-                            category="news_political" if is_official else cat_code,
-                            category_label="权威时政" if is_official else cat_label,
-                            hot_value=hot_val,
-                            comments_count=comments_cnt,
-                            read_count_est="",
-                            abstract=raw_abstract,
-                            article_url=article_url,
-                            cover_image=image_url,
-                            is_official=is_official,
-                            official_reason=reason,
-                            badge_type=badge_type,
-                            content_type="article",
-                            is_video=False,
-                            created_at=datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
-                        ))
-                        global_rank += 1
+                    return cat_code, cat_label, resp.json().get("data", [])
             except Exception as e:
                 print(f"Fetch Toutiao articles [{cat_code}] error: {e}")
+            return cat_code, cat_label, []
+
+        cat_batches = await asyncio.gather(*(fetch_cat(c, l) for c, l in categories))
+
+        raw_entries: List[tuple] = []
+        seen_ids = set()
+        for cat_code, cat_label, data in cat_batches:
+            for d in data:
+                genre = d.get("article_genre")
+                item_id = str(d.get("item_id") or "").strip()
+                title = (d.get("title") or "").strip()
+                # 严格限制：只保留 article_genre == "article" 的长图文文章，剔除 video, weitoutiao
+                if genre != "article" or not item_id or not title or item_id in seen_ids:
+                    continue
+                seen_ids.add(item_id)
+                raw_entries.append((cat_code, cat_label, item_id, d))
+
+        # 并发补全点赞数 (digg_count) 与准确评论数
+        sem = asyncio.Semaphore(16)
+        mobile_headers = {
+            "User-Agent": (
+                "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) "
+                "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
+            ),
+            "Referer": "https://m.toutiao.com/",
+        }
+
+        async def fetch_counts(gid: str) -> tuple[str, int, int, int]:
+            async with sem:
+                try:
+                    resp = await client.get(
+                        f"https://m.toutiao.com/i{gid}/info/",
+                        headers=mobile_headers,
+                        timeout=4.0,
+                    )
+                    if resp.status_code == 200:
+                        info = resp.json().get("data") or {}
+                        digg = int(info.get("digg_count") or 0)
+                        comm = int(info.get("comment_count") or 0)
+                        pub_ts = int(info.get("publish_time") or 0)
+                        return gid, max(0, digg), max(0, comm), max(0, pub_ts)
+                except Exception:
+                    pass
+                return gid, 0, 0, 0
+
+        stats_map: Dict[str, tuple[int, int, int]] = {}
+        if raw_entries:
+            count_results = await asyncio.gather(*(fetch_counts(entry[2]) for entry in raw_entries))
+            stats_map = {gid: (digg, comm, pub_ts) for gid, digg, comm, pub_ts in count_results}
+
+        for global_rank, (cat_code, cat_label, item_id, d) in enumerate(raw_entries, 1):
+            title = (d.get("title") or "").strip()
+            source_name = d.get("source", "今日头条")
+            feed_comments = int(d.get("comments_count") or 0)
+            likes_cnt, info_comments, info_pub_ts = stats_map.get(item_id, (0, 0, 0))
+            comments_cnt = max(feed_comments, info_comments)
+            pub_ts, pub_at = self._format_pub_ts(info_pub_ts or d.get("behot_time"))
+
+            image_url = d.get("image_url") or (d.get("image_list", [{}])[0].get("url") if d.get("image_list") else None)
+            article_url = f"https://www.toutiao.com/article/{item_id}/"
+            raw_abstract = (d.get("abstract") or "").strip()
+
+            is_official, official_name, reason = self.scraper.detect_official_source(
+                title=title,
+                content=raw_abstract,
+                url=article_url
+            )
+
+            hot_val = self._format_engagement_label(likes=likes_cnt, comments=comments_cnt)
+            badge_type = "official" if is_official else ("viral" if (comments_cnt >= 20 or likes_cnt >= 100) else "hot")
+
+            items.append(HotspotItem(
+                id=f"tt_art_{item_id}",
+                title=title,
+                source=official_name if is_official else source_name,
+                platform="toutiao",
+                platform_name="今日头条",
+                platform_icon="🔴",
+                rank=global_rank,
+                category="news_political" if is_official else cat_code,
+                category_label="权威时政" if is_official else cat_label,
+                hot_value=hot_val,
+                comments_count=comments_cnt,
+                likes_count=likes_cnt,
+                read_count_est="",
+                abstract=raw_abstract,
+                article_url=article_url,
+                cover_image=image_url,
+                is_official=is_official,
+                official_reason=reason,
+                badge_type=badge_type,
+                content_type="article",
+                is_video=False,
+                created_at=datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
+                published_at=pub_at,
+                published_ts=pub_ts,
+            ))
         return items
 
     async def fetch_tophub_platforms(self, client: httpx.AsyncClient) -> List[HotspotItem]:
@@ -505,8 +596,8 @@ class HotspotService:
             "success": True,
             "total": len(all_items),
             "updated_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            # Version 4 invalidates cached Toutiao trending items that were mislabeled as articles.
-            "cache_version": 4,
+            # Version 6 adds real article published_at / published_ts for time sorting.
+            "cache_version": 6,
             "only_articles": True,
             "platforms": [p.model_dump() for p in platforms],
             "categories": categories,
@@ -546,7 +637,7 @@ class HotspotService:
                     updated_at_str = data.get("updated_at", "")
                     if updated_at_str:
                         updated_time = datetime.datetime.strptime(updated_at_str, "%Y-%m-%d %H:%M:%S")
-                        if data.get("cache_version") == 4 and (datetime.datetime.now() - updated_time).total_seconds() < 900:
+                        if data.get("cache_version") == 6 and (datetime.datetime.now() - updated_time).total_seconds() < 900:
                             items = [HotspotItem(**item) for item in data.get("items", [])]
             except Exception as e:
                 print(f"Read cache error: {e}")
@@ -678,6 +769,21 @@ class HotspotService:
             except Exception:
                 pass
         return []
+
+    @staticmethod
+    def find_cached_item_by_url(url: str) -> Optional[Dict[str, Any]]:
+        """Look up a cached hotspot entry by URL so blocked sites (e.g. Zhihu) can reuse rich abstracts."""
+        target = (url or "").strip()
+        if not target or not HOTSPOTS_CACHE_FILE.exists():
+            return None
+        try:
+            with open(HOTSPOTS_CACHE_FILE, "r", encoding="utf-8") as f:
+                for it in (json.load(f).get("items") or []):
+                    if (it.get("article_url") or "").strip() == target:
+                        return it
+        except Exception:
+            pass
+        return None
 
     @staticmethod
     def _topic_relevance(query_terms: set[str], candidate_text: str, key_terms_fn: Any) -> int:
