@@ -443,10 +443,12 @@ class AIImageSynthesizer:
 
     def _get_style_prompt_suffix(self, style: str) -> str:
         if style == "photo":
-            return "editorial documentary photography, authentic scene, natural lighting, sharp focus, 35mm lens, realistic textures."
+            return "editorial documentary photography, authentic scene, natural lighting, sharp focus, 35mm lens, realistic textures, candid atmosphere."
         elif style == "real":
-            return "photorealistic documentary style, vivid details, natural lighting, sharp focus, clean composition."
-        return "modern clean digital editorial illustration, harmonious colors, clear shapes."
+            return "photorealistic editorial style, vivid details, natural daylight, sharp focus, clean balanced composition."
+        elif style == "comic":
+            return "modern editorial narrative comic illustration (manhua / ligne claire graphic novel style), crisp expressive black ink outlines, vibrant cel-shaded gouache palette, dynamic storytelling composition, clean panel-free full-bleed artwork, zero speech bubbles, zero sound-effect letters, zero overlaid text."
+        return "modern clean digital editorial illustration, harmonious colors, structured composition, clear visual focal point, no overlaid text."
 
     @staticmethod
     def _has_matching_subject(search_keyword: str, result_title: str) -> bool:
@@ -1135,33 +1137,32 @@ class AIImageSynthesizer:
             if avoid_scenes else ""
         )
 
-        prompt = f"""你是极度严谨的新闻摄影审核主编。请为下方【目标段落】和【图说】挑选真正图文相符且满足首发时效性的候选配图索引（按匹配度与新鲜度从高到低返回最多 3 个索引）。
-核心原则：**宁缺毋滥，图文强一致，严禁拿往年/上批次旧图充数**。如果候选图都不符合当前段落的具体画面、图说或时效性要求，必须返回空数组 []！
+        prompt = f"""你是严谨的新闻视觉摄影审核主编。请为下方【目标段落】和【图说】筛选真正图文相符且符合首发时效的候选配图索引（按视觉贴合度与新鲜度从高到低返回最多 3 个索引）。
+核心原则：**宁缺毋滥，主体强一致，严禁跨事件或跨批次凑数**。若所有候选图都存在明显偏差，直接返回空数组 `[]`。
 
 【当前日期参考】：{today_str}
-【文章标题（仅作背景参考）】：{article_title}
+【文章标题（仅背景参考）】：{article_title}
 【目标段落】：{paragraph_text[:400]}
 【检索词】：{search_keyword or '-'}
 【计划图说】：{caption}
 【期望画面】：{visual_expectation or caption}{diversity_hint}
 
-【严格淘汰标准（满足任一条即必须淘汰）】：
-1. **首发时效性与批次/遥号冲突（极重要）**：当前热点或新闻若讲述最新发射/新事件（如“遥三”“第3次发射”“一箭四星”或近期新进展），候选图若显示为**往年旧图、数月前旧报道、或“遥一/首飞/首次发射/一箭七星”等早期批次**，**必须坚决淘汰**！同等贴合下优先选标注 `[当日/48h首发]` 或最新日期的官媒实拍图。
-2. **跨段落/跨事件串台（最常见错误）**：文章可能同时提及宏观大会（如气候大会/COP/峰会/发布会）与具体地方案例（如某地台风/灾害/街头/产品）。必须严格对照【目标段落】与【计划图说】！若段落讲具体灾害/户外/产品/地方事件，候选图标题或上下文却是会议现场、论坛主席台、发言人、领导合影、Logo背景板，哪怕属于同一篇新闻也**必须淘汰**！
-3. **场景类型与主体冲突**：任务期数、产品型号、人物、地点或事件阶段不一致（如神舟二十三号 vs 神十九/神二十；地方灾情 vs 室内会议/科普图表）必须淘汰！
-4. **网页标题 ≠ 图片内容警惕**：网页抓取结果的 `title` 往往只是来源文章标题。如果 `title`/`context` 与【计划图说】的核心主体没有明确对应，或明显偏向不相关的场景（如短视频海报、娱乐八卦、拼图封面），宁可淘汰返回 []。
-5. 只有当候选图来源、时效性与标题/上下文明确支持【计划图说】和【期望画面】时，才予入选。
+【硬性淘汰标准（触发任一条即淘汰）】：
+1. **批次/遥号与时效冲突（高危）**：若本文报道最新发射或近期事件（如“遥三”“第3次”“一箭四星”或最新政策），候选图若是数月前/往年旧报道、或“遥一/首飞/旧批次”图，**直接淘汰**；同等贴合度优先标注 `[当日/48h首发]` 的官媒最新实拍。
+2. **跨段/跨主题串台**：必须核对【目标段落】与【计划图说】！段落讲具体地点灾情/街头实景/产品细节时，大会合影、峰会主视觉、领导握手、Logo 背景板哪怕来自同一篇总报道也**必须淘汰**。
+3. **实体/型号/阶段错位**：火箭型号、车企车型、人物身份、地点或事件阶段不符必须淘汰。
+4. **标题误导警惕**：网页 `title`/`context` 若与【计划图说】核心视觉主体缺乏对应，或属于拼图封面、娱乐八卦、手机端宣传海报，宁可淘汰返回 `[]`。
 
 【候选列表】：
 {chr(10).join(lines)}
 
 只输出合法 JSON，不要额外说明：
-{{"selected_indices": [0], "reason": "简短说明为何与图说及首发时效一致或为何全淘汰"}}"""
+{{"selected_indices": [0], "reason": "简短说明入选匹配点或全淘汰原因"}}"""
 
         try:
             raw = await self.llm.chat_completion(
                 [
-                    {"role": "system", "content": "You are a strict photo editor. Reject any scene/caption mismatch. Return valid JSON only."},
+                    {"role": "system", "content": "You are a strict newsroom photo editor. Verify concrete entity, event batch freshness, and visual fit. Reject mismatches cleanly and return valid JSON only."},
                     {"role": "user", "content": prompt},
                 ],
                 temperature=0.0,
@@ -1263,18 +1264,18 @@ class AIImageSynthesizer:
         today_str = datetime.now().strftime("%Y-%m-%d")
         data_url = f"data:{mime};base64,{base64.b64encode(raw_bytes).decode()}"
         prompt = (
-            f"请作为严格的新闻摄影视觉审核员，先客观观察这张图片里实际拍到了什么，再判断它与下方【图说】【期望画面】及【首发时效】是否真正一致。\n"
+            f"请作为专业视觉质检主编，**先客观描述图中实际拍到了什么物体/人物/环境/明显文字，再核对其是否符合下方【图说】【期望画面】与【首发时效】**。\n"
             f"【当前日期参考】：{today_str}\n"
             f"【计划图说】：{caption or visual_expectation}\n"
             f"【期望画面】：{visual_expectation}\n"
             f"【目标段落】：{paragraph_text[:300]}\n"
             f"【文章标题】：{article_title}\n\n"
-            f"必须淘汰（fit=false）的情况：\n"
-            f"1. **图文严重错位/场景不对题**：读者看到图片与【计划图说】会明显觉得“对不上”。例如：图说或期望画面是台风暴雨/灾情现场/街头实景/产品实物/航天发射，图片却是会议室、气候大会/峰会/发布会Logo背景板、讲台发言人、握手合影、PPT/纯图表或无关人物特写（或反之）；\n"
-            f"2. **图内文字/横幅/字幕/型号/日期打脸**：画面中出现的大屏文字、横幅、新闻角标、台标字幕、产品型号、任务编号、遥号（如遥一 vs 遥三）或日期水印（如往年旧日期）明显指向另一期/另一批事件、地点或品牌；\n"
-            f"3. **界面截图或低质干扰图**：手机App界面截图（顶部电量状态栏、底部导航键、点赞收藏按钮）、巨大夸张标题字的短视频封面海报、严重铺满正中的机构大水印、二维码名片或纯抽象装饰背景。\n"
-            f"（说明：只有当画面主体与【计划图说】【期望画面】高度一致且无过时/错批痕迹时才允许 fit=true；正规新闻画面角落台标或底部与本事件一致的简洁单条字幕可通过。）\n"
-            f"只返回合法 JSON：{{\"observed\": \"用一句话客观描述图片实际画面内容\", \"fit\": true/false, \"reason\": \"一句话判定理由\"}}"
+            f"以下任一情况必须判为 fit=false（淘汰）：\n"
+            f"1. **图文场景错位**：如期望现场实景/产品实物/自然灾情/发射画面，图内却是会议室背景墙、发言讲台、合影、纯图表PPT或无关人物肖像（或反之）。\n"
+            f"2. **图内文字/编号/日期打脸**：画面横幅、大屏文字、字幕条、任务编号（如遥一 vs 遥三）或日期水印明确指向往年旧事件、错误地点或其他产品。\n"
+            f"3. **低质截图与牛皮癣遮挡**：手机 App 整屏截图（电量条、底部导航、点赞图标）、带巨大花哨大字的短视频封面、糊满居中的机构大水印、二维码或纯装饰花纹底图。\n"
+            f"（仅当视觉主体清晰吻合期望画面且无明显错批/过期印记时判 fit=true；正规新闻角落台标或与本事件一致的单条底部新闻字幕可放行。）\n"
+            f"只返回合法 JSON：{{\"observed\": \"15-30字客观画面白描\", \"fit\": true/false, \"reason\": \"简洁明确的放行或淘汰依据\"}}"
         )
 
         try:
@@ -1301,9 +1302,11 @@ class AIImageSynthesizer:
             return None, f"vision_unavailable:{e}"
         return None, "vision_unparsed"
 
-    async def _generate_and_save_ai_image(self, full_prompt: str) -> Optional[str]:
-        img_url_or_b64 = await self.llm.generate_image(full_prompt)
-        local_file_name = f"ai_gen_{hashlib.md5(full_prompt.encode()).hexdigest()[:12]}.jpg"
+    async def _save_image_result(self, img_url_or_b64: str, prefix: str, cache_key: str) -> Optional[str]:
+        """将远程 URL 或 data:image Base64 统一落盘到 IMAGES_DIR，返回 /storage/images/... 路径。"""
+        if not img_url_or_b64:
+            return None
+        local_file_name = f"{prefix}_{hashlib.md5(cache_key.encode('utf-8')).hexdigest()[:12]}.jpg"
         local_file_path = IMAGES_DIR / local_file_name
 
         if img_url_or_b64.startswith("http"):
@@ -1311,11 +1314,135 @@ class AIImageSynthesizer:
                 resp = await client.get(img_url_or_b64)
                 if resp.status_code == 200:
                     local_file_path.write_bytes(resp.content)
-        elif img_url_or_b64.startswith("data:image"):
+        elif img_url_or_b64.startswith("data:image") and "," in img_url_or_b64:
             _, b64_str = img_url_or_b64.split(",", 1)
             local_file_path.write_bytes(base64.b64decode(b64_str))
 
         return f"/storage/images/{local_file_name}" if local_file_path.exists() else None
+
+    async def _generate_and_save_ai_image(self, full_prompt: str) -> Optional[str]:
+        img_url_or_b64 = await self.llm.generate_image(full_prompt)
+        return await self._save_image_result(img_url_or_b64, prefix="ai_gen", cache_key=full_prompt)
+
+    @staticmethod
+    def _resolve_local_image_bytes(source_candidate: Dict[str, Any]) -> Tuple[Optional[bytes], str, str]:
+        """安全读取本地候选图片字节，防止路径穿越。"""
+        raw_bytes = source_candidate.get("bytes")
+        mime = source_candidate.get("mime") or "image/jpeg"
+        local_url = str(source_candidate.get("local_url") or "")
+        filename = "source.jpg"
+
+        if local_url.startswith("/storage/images/"):
+            raw_name = Path(local_url.split("/storage/images/", 1)[1].split("?", 1)[0]).name
+            if raw_name:
+                filename = raw_name
+                if not raw_bytes:
+                    base_dir = IMAGES_DIR.resolve()
+                    target_path = (base_dir / raw_name).resolve()
+                    if target_path.is_relative_to(base_dir) and target_path.is_file():
+                        raw_bytes = target_path.read_bytes()
+                        detected = _detect_image_mime(raw_bytes)
+                        if detected:
+                            mime = detected
+        elif isinstance(source_candidate.get("filepath"), Path):
+            fpath: Path = source_candidate["filepath"].resolve()
+            if fpath.is_relative_to(IMAGES_DIR.resolve()) and fpath.is_file():
+                filename = fpath.name
+                if not raw_bytes:
+                    raw_bytes = fpath.read_bytes()
+
+        return raw_bytes, mime, filename
+
+    async def _describe_image_for_comic_redraw(
+        self,
+        raw_bytes: bytes,
+        mime: str,
+        caption: str,
+        article_title: str,
+    ) -> str:
+        """当生图端不支持 /images/edits 时，先用视觉模型提取构图与主体白描再行漫绘重绘。"""
+        if not raw_bytes or len(raw_bytes) > 2_500_000:
+            raise ValueError("source image unavailable or exceeds 2.5MB for vision fallback")
+        data_url = f"data:{mime};base64,{base64.b64encode(raw_bytes).decode()}"
+        describe_prompt = (
+            f"Analyze this news photograph for a comic artist who will faithfully redraw the same scene.\n"
+            f"Article context: {article_title} | Caption: {caption}\n"
+            f"Output a single concise English visual description (45-75 words) covering exact subjects, "
+            f"positions, poses, clothing/colors, foreground action, background setting, and camera framing. "
+            f"Ignore corner logos, watermarks, or captions. Output plain English text only."
+        )
+        desc = await self.llm.chat_completion(
+            [
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": describe_prompt},
+                        {"type": "image_url", "image_url": {"url": data_url}},
+                    ],
+                }
+            ],
+            temperature=0.1,
+            timeout=20.0,
+        )
+        cleaned = re.sub(r"\s+", " ", (desc or "")).strip()
+        if len(cleaned) < 12:
+            raise ValueError("vision scene description too short")
+        return cleaned
+
+    async def _convert_local_image_to_comic(
+        self,
+        source_candidate: Dict[str, Any],
+        caption: str,
+        visual_scene: str,
+        article_title: str,
+        paragraph_context: str = "",
+    ) -> Tuple[Optional[str], str]:
+        """将原文实拍图转换为现代新闻漫画风格（优先 /images/edits，不兼容时降级为视觉提取+漫绘重绘）。"""
+        raw_bytes, mime, filename = self._resolve_local_image_bytes(source_candidate)
+        if not raw_bytes:
+            return None, "missing_source_bytes"
+
+        local_url = str(source_candidate.get("local_url") or filename)
+        comic_style = self._get_style_prompt_suffix("comic")
+        scene_focus = (caption or visual_scene or article_title or paragraph_context[:80] or "the main scene").strip()
+        edit_prompt = (
+            f"Redraw and restyle this photograph faithfully into {comic_style} "
+            f"Preserve the exact subjects, layout, composition, poses, clothing details, and key objects corresponding to: {scene_focus}. "
+            f"Clean up photographic glare, messy watermarks, or news ticker noise, and keep the artwork completely free of speech bubbles, captions, or gibberish text."
+        )
+
+        # Tier 1: Direct image-to-image /v1/images/edits (supported by gpt-image-1 / gpt-image-2 relays)
+        try:
+            img_out = await self.llm.edit_image(
+                image_bytes=raw_bytes,
+                prompt=edit_prompt,
+                mime_type=mime,
+                filename=filename,
+            )
+            saved = await self._save_image_result(img_out, prefix="comic_src", cache_key=f"{local_url}:{edit_prompt}")
+            if saved:
+                return saved, "图生漫直转"
+        except Exception as edit_err:
+            print(f"[ComicConvert] /images/edits fallback to vision+generate: {edit_err}")
+
+        # Tier 2: Vision structural description + text-to-image comic redraw (works with dall-e-3 etc.)
+        scene_desc = visual_scene.strip()
+        method_tag = "漫绘重绘"
+        try:
+            scene_desc = await self._describe_image_for_comic_redraw(raw_bytes, mime, scene_focus, article_title)
+            method_tag = "视觉提取+漫绘重绘"
+        except Exception as vis_err:
+            print(f"[ComicConvert] Vision describe skipped ({vis_err}), using caption scene")
+            if not scene_desc:
+                scene_desc = f"Editorial scene depicting {scene_focus}. Context: {paragraph_context[:120]}"
+
+        fallback_prompt = (
+            f"{scene_desc}. Faithfully rendered in {comic_style} "
+            f"Focused on: {scene_focus}."
+        )
+        img_out = await self.llm.generate_image(fallback_prompt)
+        saved = await self._save_image_result(img_out, prefix="comic_vis", cache_key=f"{local_url}:{fallback_prompt}")
+        return saved, method_tag
 
     async def generate_and_insert_images(
         self,
@@ -1329,12 +1456,13 @@ class AIImageSynthesizer:
         source_title: str = "",
         source_content: str = "",
         scene: str = "political_authoritative",
+        convert_source_to_comic: bool = False,
     ) -> Tuple[str, List[GeneratedImage], List[Dict[str, Any]]]:
         """
         根据文章脉络与用户偏好执行精准配图流水线：
-        1. 优先复用经分辨率与上下文核验的原文实拍图；
-        2. 全网多通道检索（百度 pn=0 + 必应横版大图），严格尺寸/版本冲突校验 + LLM 图文匹配审核；
-        3. 若 web_only 未找到高匹配度真实图片，则宁缺毋滥跳过；若 web_first 则由 AI 补齐。
+        1. 优先复用经分辨率与上下文核验的原文实拍图（若开启 convert_source_to_comic，则将其转为漫图）；
+        2. 全网多通道检索（官媒同题 + 百度/必应），严格尺寸/版本冲突校验 + LLM 图文匹配审核；
+        3. 若 web_only 未找到高匹配度真实图片，则宁缺毋滥跳过；若 web_first/ai_only 则按选定画风（含漫图）AI 生成补齐。
         """
         logs: List[Dict[str, Any]] = []
 
@@ -1358,17 +1486,25 @@ class AIImageSynthesizer:
         else:
             num_images = 3
 
+        effective_ai_style = "comic" if (image_style == "comic" or convert_source_to_comic) else image_style
         pref_label = {
             "web_first": "优先全网/原文找图（不足AI补齐）[推荐]",
             "web_only": "仅全网/原文真实图片（0消耗Token）",
             "ai_only": "纯 AI 深度原创生图",
         }.get(image_source_preference, "优先全网/原文找图")
+        style_label = {
+            "photo": "纪实摄影",
+            "real": "写实科技",
+            "illustration": "手绘插画",
+            "comic": "漫画风格",
+        }.get(image_style, image_style)
+        comic_note = " | 已开启「原文配图转漫图」" if convert_source_to_comic else ""
 
         log_step(
             stage="image",
             level="info",
             title="配图场景规划启动",
-            message=f"正文共 {len(paragraphs)} 段，配图规格 {num_images} 张（偏好：【{pref_label}】，画风：{image_style}）。正在提炼与主题强锚定的配图计划...",
+            message=f"正文共 {len(paragraphs)} 段，配图规格 {num_images} 张（偏好：【{pref_label}】，画风：{style_label}{comic_note}）。正在提炼与主题强锚定的配图计划...",
         )
 
         source_photo_pool = self._extract_source_image_contexts(
@@ -1404,7 +1540,7 @@ class AIImageSynthesizer:
                 stage="image",
                 level="info",
                 title=f"已纳管 {len(source_photo_pool)} 张原文合格实拍图",
-                message="已自动剔除过小图、竖屏海报与二维码并绑定原文语境，将优先用于契合段落。",
+                message="已自动剔除过小图、竖屏海报与二维码并绑定原文语境，将优先用于契合段落（支持直接转漫绘）。" if convert_source_to_comic else "已自动剔除过小图、竖屏海报与二维码并绑定原文语境，将优先用于契合段落。",
             )
 
         commentary_rule = (
@@ -1413,25 +1549,29 @@ class AIImageSynthesizer:
             "图说写为“长征六号丙运载火箭执行发射任务”，`visual_expectation` 写发射或火箭实拍现场，不要苛求厂房内部流水线等罕见画面）。"
             if scene == "topic_commentary" else ""
         )
+        comic_visual_rule = (
+            "\n8. **漫绘视觉构图提示**：当前启用了漫画视觉风格，`visual_scene` 请重点描绘富有叙事张力的具体人物动作、场景空间景别、道具细节与色彩光影（英文 25~45 词），禁止包含文字/对话框描述。"
+            if effective_ai_style == "comic" else ""
+        )
         source_title_hint = (
             f"\n【原始参考素材标题】：{source_title}"
             if source_title and source_title.strip() != article_title.strip() else ""
         )
 
         plan_prompt = f"""你是一名顶级新闻画报摄影总监与今日头条视觉主编。
-请阅读文章标题与各段落，挑选最多 {num_images} 个**最容易找到真实新闻照片且画面感强**的段落，规划图文高度一致的配图方案。
+请通读文章标题与各段落，挑选最多 {num_images} 个**画面具体可感知、信息关联度高**的段落，规划图文高度咬合的配图方案。
 
 【防图文错位核心铁律】：
-1. **单段独立锚定，严禁跨段串台**：`search_keyword`、`fallback_keyword`、`caption` 和 `visual_expectation` 必须**只围绕当前目标段落的具体事件/地点/实物**来写！若文章标题或前段讲“气候大会/峰会/发布会”，而当前段落举“某地台风/灾害/工厂/产品”为例，当前段的搜图词**绝对不能混入大会/峰会/COP等词**。
-2. **只挑有具体实拍画面的段落**：优先选具体地标、天气/灾情现场、人物/会议现场、工程/产品实物、火箭发射/企业实体段落；纯数字对比、纯抽象说理段落不要硬塞配图。
-3. **检索词必须“实体+可见场景”且可搜图**：
-   - `search_keyword` 用空格分隔 2-4 个简洁中文词（例如 `浙江 玉环 台风 暴雨`、`神舟二十三号 空间站 在轨交接`、`长征六号丙 运载火箭 发射`、`小米YU7 外观 实拍`），**去掉无法搜图的修饰词与统计短语**（如“不到50天”“连续遭遇”“进一步”）。
-   - `fallback_keyword` 为同一主体的备用检索词（如正式全称与简称互补：`长六丙 发射` 或 `浙江 台风登陆 狂风巨浪`），严禁切换到文章其他不相关主题。
-4. **图说必须“所见即所说”（10~28字）**：`caption` 应写成简洁自然的新闻图说，精准概括该段照片应呈现的画面主体与事实（例如“台风过境浙江玉环沿海带来强风降雨”），**不要**整句照抄长统计结论，也不要强行拼接括号复读原文。
-5. **正反画面边界必须写透**：`visual_expectation` 必须按 `必含画面：...；排除画面：...` 格式写明期望画面元素与最易误配的反例（如灾害/户外/发射实拍必须排除“室内会议室、发布会主席台、论坛Logo背景墙、PPT图表”；会议现场必须排除“无关街头灾情”）。
-6. `source_anchor` 必须从对应目标段落逐字摘录至少 4 个连续汉字，程序会严格校验。{commentary_rule}
+1. **单段独立锚定，忌跨段串台**：`search_keyword`、`fallback_keyword`、`caption` 和 `visual_expectation` 必须**只围绕该段自身所讲的具体地点/事件/人物/实物**来写！绝不允许把文章前段的会议峰会或背景标题词汇混入具体案例段。
+2. **只选有实体画面感的段落**：优先地标现场、天灾气象/交通、科技工程/火箭卫星、消费产品实物、人物与会场实景；纯抒情过渡或干瘪统计总结段落不要硬配图。
+3. **检索词须具象可搜图**：
+   - `search_keyword` 用空格分隔 2-4 个实体+场景中文短词（如 `浙江 玉环 台风 暴雨`、`长征六号丙 运载火箭 发射`），剔除“不到50天”“显著增长”等不可搜图修饰语。
+   - `fallback_keyword` 提供全称/简称同义替换（如 `长六丙 发射`），严禁偏离该段主体。
+4. **图说所见即所说（10~28字）**：`caption` 用自然凝练的新闻短句写明画面应呈现的主体与动作，忌照抄长句统计或带括号注释。
+5. **正反边界写透**：`visual_expectation` 按 `必含画面：...；排除画面：...` 写清必含要素与高频错配反例。
+6. `source_anchor` 必须从对应目标段落逐字摘录至少 4 个连续汉字，程序会严格校验。{commentary_rule}{comic_visual_rule}
 
-请严格输出 JSON 数组：
+严格输出合法 JSON 数组（不要代码围栏）：
 [
   {{
     "paragraph_index": 1,
@@ -1440,7 +1580,7 @@ class AIImageSynthesizer:
     "search_keyword": "神舟二十三号 空间站 在轨交接",
     "fallback_keyword": "中国空间站 航天员 在轨交接",
     "visual_expectation": "必含画面：航天员在中国空间站舱内举行交接或合影实拍；排除画面：手机UI截图、大字海报、地面夜间着陆返回舱、室内新闻发布会讲台",
-    "visual_scene": "Astronauts inside a bright Chinese space station module during an orbital crew handover, documentary editorial style"
+    "visual_scene": "Astronauts inside a bright Chinese space station module during an orbital crew handover, balanced wide framing, crisp lighting"
   }}
 ]
 
@@ -1535,7 +1675,7 @@ class AIImageSynthesizer:
                     "visual_scene": "",
                 }]
 
-        style_suffix = self._get_style_prompt_suffix(image_style)
+        style_suffix = self._get_style_prompt_suffix(effective_ai_style)
         used_cached_urls: Set[str] = set()
         avoid_scenes: List[str] = []
         vision_available = True
@@ -1561,7 +1701,7 @@ class AIImageSynthesizer:
 
         for idx, item in enumerate(image_plans[:num_images]):
             p_idx = item["paragraph_index"]
-            caption = item["caption"].removeprefix("▲ AI示意图：").strip()
+            caption = item["caption"].removeprefix("▲ AI示意图：").removeprefix("▲ 原图漫绘：").removeprefix("▲ 漫绘示意图：").strip()
             search_kw = item["search_keyword"].strip()
             fallback_kw = (item.get("fallback_keyword") or "").strip()
             source_anchor = item["source_anchor"]
@@ -1579,18 +1719,10 @@ class AIImageSynthesizer:
             )
 
             slot_matched = False
+            target_check_text = f"{article_title} {source_title} {paragraph_context} {search_kw}"
 
-            if image_source_preference in ("web_first", "web_only"):
-                log_step(
-                    stage="image",
-                    level="info",
-                    title=f"全网/原文/官媒同题配图匹配 [图{idx+1}/{num_images}]",
-                    message=f"检索关键词：“{search_kw}”，正在筛选尺寸、主体与画面一致性...",
-                )
-
-                target_check_text = f"{article_title} {source_title} {paragraph_context} {search_kw}"
-
-                # 1) Priority 1: Original scraped article cached photos
+            # 1) Priority 1: Original scraped article cached photos (also checked in ai_only when convert_source_to_comic=True)
+            if source_photo_pool and (image_source_preference in ("web_first", "web_only") or convert_source_to_comic):
                 unused_source_photos = [
                     s for s in source_photo_pool
                     if s["local_url"] not in used_cached_urls
@@ -1608,22 +1740,74 @@ class AIImageSynthesizer:
                         avoid_scenes=avoid_scenes,
                         vision_available=vision_available,
                     )
+                    if not chosen and convert_source_to_comic:
+                        # When user explicitly asks to turn source photos into comics, avoid starving generic-titled photos
+                        remaining_clean = [s for s in unused_source_photos if s["local_url"] not in used_cached_urls]
+                        if remaining_clean:
+                            chosen = remaining_clean[0]
+                            v_note = "（已按原文顺序选用合规实拍图转漫绘）"
+
                     if chosen:
                         used_cached_urls.add(chosen["local_url"])
                         avoid_scenes.append(chosen.get("title") or caption)
-                        generated_list.append(GeneratedImage(
-                            paragraph_index=p_idx,
-                            image_url=chosen["local_url"],
-                            caption=caption,
-                            prompt=f"original_article:{search_kw}",
-                        ))
-                        slot_matched = True
-                        log_step(
-                            stage="image",
-                            level="success",
-                            title=f"原文高清实拍匹配成功 [图{idx+1}/{num_images}]",
-                            message=f"直接选用经语境与像素核验的原文实拍图【{chosen.get('width')}x{chosen.get('height')}】，图说：“{caption}”{v_note}",
-                        )
+                        if convert_source_to_comic:
+                            log_step(
+                                stage="image",
+                                level="info",
+                                title=f"原文配图转漫绘中 [图{idx+1}/{num_images}]",
+                                message=f"已锚定原文实拍【{chosen.get('width')}x{chosen.get('height')}】，正在执行新闻漫画风格重绘...",
+                            )
+                            try:
+                                comic_url, method_note = await self._convert_local_image_to_comic(
+                                    source_candidate=chosen,
+                                    caption=caption,
+                                    visual_scene=visual_scene,
+                                    article_title=article_title or source_title,
+                                    paragraph_context=paragraph_context,
+                                )
+                                if comic_url:
+                                    generated_list.append(GeneratedImage(
+                                        paragraph_index=p_idx,
+                                        image_url=comic_url,
+                                        caption=f"▲ 原图漫绘：{caption}",
+                                        prompt=f"comic_from_source:{search_kw}",
+                                    ))
+                                    slot_matched = True
+                                    log_step(
+                                        stage="image",
+                                        level="success",
+                                        title=f"原图转漫图成功 [图{idx+1}/{num_images}]",
+                                        message=f"已完成原图漫绘转换（{method_note}），图说：“{caption}”{v_note}",
+                                    )
+                            except Exception as comic_err:
+                                log_step(
+                                    stage="image",
+                                    level="warning",
+                                    title=f"原图转漫失败，自动保留原图 [图{idx+1}/{num_images}]",
+                                    message=f"漫绘转换接口异常（{comic_err}），已保留原文高清实拍图保底。",
+                                )
+                        if not slot_matched:
+                            generated_list.append(GeneratedImage(
+                                paragraph_index=p_idx,
+                                image_url=chosen["local_url"],
+                                caption=caption,
+                                prompt=f"original_article:{search_kw}",
+                            ))
+                            slot_matched = True
+                            log_step(
+                                stage="image",
+                                level="success",
+                                title=f"原文高清实拍匹配成功 [图{idx+1}/{num_images}]",
+                                message=f"直接选用经语境与像素核验的原文实拍图【{chosen.get('width')}x{chosen.get('height')}】，图说：“{caption}”{v_note}",
+                            )
+
+            if not slot_matched and image_source_preference in ("web_first", "web_only"):
+                log_step(
+                    stage="image",
+                    level="info",
+                    title=f"全网/官媒同题配图匹配 [图{idx+1}/{num_images}]",
+                    message=f"检索关键词：“{search_kw}”，正在筛选尺寸、主体与画面一致性...",
+                )
 
                 # 2) Priority 2: Sibling official / mainstream outlets (must match THIS slot's keywords/primary entity & freshness)
                 if not slot_matched and sibling_official_pool:
@@ -1773,55 +1957,24 @@ class AIImageSynthesizer:
                             message=f"选中【{chosen.get('width')}x{chosen.get('height')} | {chosen.get('host') or '全网新闻'}】图片，图说：“{caption}”{v_note}",
                         )
 
-                if not slot_matched and image_source_preference == "web_first":
-                    log_step(
-                        stage="image",
-                        level="info",
-                        title=f"AI 生图补齐 [图{idx+1}/{num_images}]",
-                        message="全网与原文未筛选到完全贴合当前段落画面的真实照片，改由 AI 生图补齐。",
-                    )
-                    if idx > 0:
-                        await asyncio.sleep(1.5)
-                    try:
-                        local_url = await self._generate_and_save_ai_image(full_prompt)
-                        if local_url:
-                            generated_list.append(GeneratedImage(
-                                paragraph_index=p_idx,
-                                image_url=local_url,
-                                caption=f"▲ AI示意图：{caption}",
-                                prompt=full_prompt,
-                            ))
-                            slot_matched = True
-                            log_step(
-                                stage="image",
-                                level="success",
-                                title=f"AI 补充生图成功 [图{idx+1}/{num_images}]",
-                                message=f"成功生成贴合正文的插图，图说：“{caption}”",
-                            )
-                    except Exception as e:
-                        log_step(
-                            stage="image",
-                            level="warning",
-                            title=f"AI 补充生图异常 [图{idx+1}/{num_images}]",
-                            message=f"调用中转站生图失败: {e}",
-                        )
-
-                if not slot_matched and image_source_preference == "web_only":
-                    log_step(
-                        stage="image",
-                        level="info",
-                        title=f"跳过低匹配图{idx+1}",
-                        message="全网检索结果均未通过与正文的主题/画面一致性核验，按【仅全网真实图片】模式宁缺毋滥跳过，避免错配无关图片。",
-                    )
-
-            else:
-                if idx > 0:
-                    await asyncio.sleep(1.5)
+            if not slot_matched and image_source_preference == "web_only":
                 log_step(
                     stage="image",
                     level="info",
-                    title=f"AI 深度生图渲染 [图{idx+1}/{num_images}]",
-                    message=f"图说：“{caption}”，正在渲染具象场景...",
+                    title=f"跳过低匹配图{idx+1}",
+                    message="全网与原文未筛选到满足画面一致性的照片，按【仅真实配图】策略宁缺毋滥跳过。",
+                )
+            elif not slot_matched and image_source_preference in ("web_first", "ai_only"):
+                if idx > 0:
+                    await asyncio.sleep(1.5)
+                is_comic_ai = effective_ai_style == "comic"
+                ai_title_prefix = "AI 漫绘" if is_comic_ai else "AI "
+                cap_prefix = "▲ 漫绘示意图：" if is_comic_ai else "▲ AI示意图："
+                log_step(
+                    stage="image",
+                    level="info",
+                    title=f"{ai_title_prefix}{'补充' if image_source_preference == 'web_first' else '深度'}生图渲染 [图{idx+1}/{num_images}]",
+                    message=f"正在渲染贴合正文的{'现代新闻漫画图' if is_comic_ai else '具象插图'}，图说：“{caption}”...",
                 )
                 try:
                     local_url = await self._generate_and_save_ai_image(full_prompt)
@@ -1829,20 +1982,21 @@ class AIImageSynthesizer:
                         generated_list.append(GeneratedImage(
                             paragraph_index=p_idx,
                             image_url=local_url,
-                            caption=f"▲ AI示意图：{caption}",
+                            caption=f"{cap_prefix}{caption}",
                             prompt=full_prompt,
                         ))
+                        slot_matched = True
                         log_step(
                             stage="image",
                             level="success",
-                            title=f"生图成功 [图{idx+1}/{num_images}]",
+                            title=f"{ai_title_prefix}{'补充' if image_source_preference == 'web_first' else ''}生图成功 [图{idx+1}/{num_images}]",
                             message=f"成功生成并本地转存，图说：“{caption}”",
                         )
                 except Exception as e:
                     log_step(
                         stage="image",
                         level="warning",
-                        title=f"AI 生图异常 [图{idx+1}/{num_images}]",
+                        title=f"{ai_title_prefix}生图异常 [图{idx+1}/{num_images}]",
                         message=f"调用中转站生图失败: {e}",
                     )
 

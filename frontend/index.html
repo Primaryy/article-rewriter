@@ -437,12 +437,17 @@
                     <option value="1">1 张封面图</option>
                     <option value="inline">随文 2~3 图</option>
                   </select>
-                  <select id="imageStyle" class="h-7 px-2 rounded border border-[var(--border)] bg-[var(--card)] text-[11px]">
+                  <select id="imageStyle" onchange="syncImageStyle('composer'); updateAdvSummary();" class="h-7 px-2 rounded border border-[var(--border)] bg-[var(--card)] text-[11px]">
                     <option value="photo">纪实摄影</option>
                     <option value="real">写实科技</option>
                     <option value="illustration">手绘插画</option>
+                    <option value="comic">漫画风格</option>
                   </select>
                 </div>
+                <label class="flex items-center gap-2 pt-0.5 cursor-pointer text-[11px] text-[var(--foreground)]">
+                  <input type="checkbox" id="convertSourceToComicToggle" onchange="syncComicToggle('composer'); updateAdvSummary();" class="accent-[var(--primary)] shrink-0 cursor-pointer">
+                  <span>将原文实拍配图转为漫画图（图生漫）</span>
+                </label>
               </div>
             </div>
 
@@ -722,14 +727,29 @@
             <input type="text" id="cfgImageModel" placeholder="dall-e-3" class="w-full p-2.5 rounded-lg border border-[var(--border)] bg-[var(--content)] font-mono text-xs" />
           </div>
         </div>
-        <div>
-          <label class="block font-semibold mb-1">默认配图来源</label>
-          <select id="cfgImageSourcePref" onchange="const u=document.getElementById('imageSourcePref');if(u){u.value=this.value;updateAdvSummary();}" class="w-full p-2.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs">
-            <option value="web_first">优先全网/原文找图（不足AI补齐）</option>
-            <option value="web_only">仅全网/原文真实图（0生图Token）</option>
-            <option value="ai_only">纯 AI 原创生图</option>
-          </select>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-semibold mb-1">默认配图来源</label>
+            <select id="cfgImageSourcePref" onchange="const u=document.getElementById('imageSourcePref');if(u){u.value=this.value;updateAdvSummary();}" class="w-full p-2.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs">
+              <option value="web_first">优先全网/原文找图（不足AI补齐）</option>
+              <option value="web_only">仅全网/原文真实图（0生图Token）</option>
+              <option value="ai_only">纯 AI 原创生图</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">默认生图画风</label>
+            <select id="cfgImageStyle" onchange="syncImageStyle('modal'); updateAdvSummary();" class="w-full p-2.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs">
+              <option value="photo">纪实摄影</option>
+              <option value="real">写实科技</option>
+              <option value="illustration">手绘插画</option>
+              <option value="comic">漫画风格</option>
+            </select>
+          </div>
         </div>
+        <label class="flex items-center justify-between cursor-pointer pt-1">
+          <span class="font-semibold">默认将原文配图转为漫画图（图生漫）</span>
+          <input type="checkbox" id="cfgConvertSourceToComic" onchange="syncComicToggle('modal'); updateAdvSummary();" class="accent-[var(--primary)] cursor-pointer" />
+        </label>
         <div class="pt-2 border-t border-[var(--border)]">
           <label class="flex items-center justify-between cursor-pointer">
             <span class="font-semibold">生图使用独立 Key 与地址</span>
@@ -1026,6 +1046,22 @@
       if (el) el.classList.toggle("hidden");
     }
 
+    function syncImageStyle(source) {
+      const comp = document.getElementById("imageStyle");
+      const modal = document.getElementById("cfgImageStyle");
+      const val = (source === "modal" ? modal?.value : comp?.value) || "photo";
+      if (comp && comp.value !== val) comp.value = val;
+      if (modal && modal.value !== val) modal.value = val;
+    }
+
+    function syncComicToggle(source) {
+      const comp = document.getElementById("convertSourceToComicToggle");
+      const modal = document.getElementById("cfgConvertSourceToComic");
+      const checked = Boolean(source === "modal" ? modal?.checked : comp?.checked);
+      if (comp && comp.checked !== checked) comp.checked = checked;
+      if (modal && modal.checked !== checked) modal.checked = checked;
+    }
+
     function updateAdvSummary() {
       const el = document.getElementById("advSummaryLabel");
       if (!el) return;
@@ -1040,7 +1076,11 @@
       const prefLabel = { web_first: "全网+AI补", web_only: "仅全网实拍", ai_only: "纯AI生图" }[pref] || "配图";
       const mode = document.getElementById("imageMode")?.value || "3";
       const modeLabel = mode === "1" ? "1图" : (mode === "inline" ? "随文" : "3图");
-      el.innerText = `${tierLabel} · ${prefLabel}(${modeLabel})`;
+      const style = document.getElementById("imageStyle")?.value || "photo";
+      const comicTag = document.getElementById("convertSourceToComicToggle")?.checked
+        ? "·原图转漫"
+        : (style === "comic" ? "·漫绘" : "");
+      el.innerText = `${tierLabel} · ${prefLabel}(${modeLabel}${comicTag})`;
     }
 
     function escHtml(v) {
@@ -1115,6 +1155,7 @@
             image_mode: document.getElementById("imageMode")?.value || "3",
             image_style: document.getElementById("imageStyle")?.value || "photo",
             image_source_preference: document.getElementById("imageSourcePref")?.value || "web_first",
+            convert_source_to_comic: Boolean(document.getElementById("convertSourceToComicToggle")?.checked),
             fallback_cached_images: currentParsedData.images || [],
             replace_existing: true,
           }),
@@ -1419,7 +1460,17 @@
           document.getElementById("imageSourcePref").value = cfg.image_source_preference;
         }
         if (cfg.image_mode) document.getElementById("imageMode").value = cfg.image_mode;
-        if (cfg.image_style) document.getElementById("imageStyle").value = cfg.image_style;
+        if (cfg.image_style) {
+          document.getElementById("imageStyle").value = cfg.image_style;
+          const modalStyleEl = document.getElementById("cfgImageStyle");
+          if (modalStyleEl) modalStyleEl.value = cfg.image_style;
+        }
+        if (typeof cfg.convert_source_to_comic === "boolean") {
+          const compComic = document.getElementById("convertSourceToComicToggle");
+          const modalComic = document.getElementById("cfgConvertSourceToComic");
+          if (compComic) compComic.checked = cfg.convert_source_to_comic;
+          if (modalComic) modalComic.checked = cfg.convert_source_to_comic;
+        }
         if (typeof cfg.ai_image_enabled === "boolean") {
           document.getElementById("aiImageToggle").checked = cfg.ai_image_enabled;
           toggleAiImageOptions();
@@ -1461,7 +1512,8 @@
         ai_image_enabled: document.getElementById("aiImageToggle").checked,
         image_mode: document.getElementById("imageMode").value,
         image_style: document.getElementById("imageStyle").value,
-        image_source_preference: document.getElementById("imageSourcePref")?.value || document.getElementById("cfgImageSourcePref")?.value || "web_first"
+        image_source_preference: document.getElementById("imageSourcePref")?.value || document.getElementById("cfgImageSourcePref")?.value || "web_first",
+        convert_source_to_comic: Boolean(document.getElementById("convertSourceToComicToggle")?.checked ?? document.getElementById("cfgConvertSourceToComic")?.checked)
       };
       try {
         const res = await fetch(`${API_BASE}/api/config`, {
@@ -1883,6 +1935,7 @@
         image_mode: document.getElementById("imageMode").value,
         image_style: document.getElementById("imageStyle").value,
         image_source_preference: document.getElementById("imageSourcePref")?.value || "web_first",
+        convert_source_to_comic: Boolean(document.getElementById("convertSourceToComicToggle")?.checked),
         fallback_cached_images: currentParsedData.images || [],
         abort_on_duplicate: Boolean(document.getElementById("abortOnDuplicateToggle")?.checked)
       };

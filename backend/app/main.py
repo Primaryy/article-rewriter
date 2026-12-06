@@ -400,7 +400,7 @@ async def execute_rewrite_pipeline(req: RewriteRequest, on_log: Optional[Callabl
                 stage="image",
                 level="info",
                 title="[步骤 6/6] 启动多级智能配图与图文混排",
-                message=f"配图模式：{req.image_mode} 图流，来源偏好：【{pref_text}】，画风：{req.image_style}。正在分层检索真实实拍与渲染..."
+                message=f"配图模式：{req.image_mode} 图流，来源偏好：【{pref_text}】，画风：{req.image_style}{' | 原图转漫绘' if req.convert_source_to_comic else ''}。正在分层检索真实实拍与渲染..."
             )
             try:
                 content, generated_images, img_logs = await image_synth.generate_and_insert_images(
@@ -409,6 +409,7 @@ async def execute_rewrite_pipeline(req: RewriteRequest, on_log: Optional[Callabl
                     image_style=req.image_style,
                     fallback_images=req.fallback_cached_images,
                     image_source_preference=req.image_source_preference,
+                    convert_source_to_comic=req.convert_source_to_comic,
                     scene=req.scene,
                     article_title=selected_title,
                     source_title=req.source_title or req.title,
@@ -591,6 +592,7 @@ async def insert_images_for_article(req: InsertImagesRequest):
             image_style=req.image_style,
             fallback_images=req.fallback_cached_images,
             image_source_preference=req.image_source_preference,
+            convert_source_to_comic=req.convert_source_to_comic,
             scene=req.scene,
             article_title=req.title,
             source_title=req.source_title or req.title,

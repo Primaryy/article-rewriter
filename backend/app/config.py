@@ -30,8 +30,9 @@ class AppConfig(BaseModel):
     quality_tier: str = Field(default="master", description="转写质量档位: speed, deep, master")
     ai_image_enabled: bool = Field(default=True, description="是否开启AI生图")
     image_mode: str = Field(default="3", description="配图模式: 1, 3, inline")
-    image_style: str = Field(default="photo", description="生图画风: photo, real, illustration")
+    image_style: str = Field(default="photo", description="生图画风: photo, real, illustration, comic")
     image_source_preference: str = Field(default="web_first", description="配图来源偏好: web_first, web_only, ai_only")
+    convert_source_to_comic: bool = Field(default=False, description="是否将原文配图转为漫画图")
 
 
 def load_config() -> AppConfig:

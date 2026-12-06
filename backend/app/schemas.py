@@ -71,8 +71,9 @@ class RewriteRequest(BaseModel):
     safe_interaction: bool = True  # 是否使用温和开放式互动，禁用二元对立站队
     generate_images: bool = Field(True, description="是否需要AI生图")
     image_mode: str = Field("3", description="1, 3, inline")
-    image_style: str = Field("photo", description="photo, real, illustration")
+    image_style: str = Field("photo", description="photo, real, illustration, comic")
     image_source_preference: str = Field("web_first", description="web_first (优先全网/原文找图，不足AI补齐), web_only (仅全网/原文真实图，0消耗Token), ai_only (纯AI生图)")
+    convert_source_to_comic: bool = Field(False, description="是否将原文配图转为漫画图")
     fallback_cached_images: List[str] = Field(default=[], description="原文已缓存的本地图片，生图异常时智能保底插图")
     abort_on_duplicate: bool = Field(False, description="转写前若发现头条平台已有高重复或过时稿件，是否自动中止以节省 Token")
 
@@ -199,8 +200,9 @@ class InsertImagesRequest(BaseModel):
     source_content: Optional[str] = None
     scene: str = "political_authoritative"
     image_mode: str = Field("3", description="1, 3, inline")
-    image_style: str = Field("photo", description="photo, real, illustration")
+    image_style: str = Field("photo", description="photo, real, illustration, comic")
     image_source_preference: str = Field("web_first", description="web_first, web_only, ai_only")
+    convert_source_to_comic: bool = Field(False, description="是否将原文配图转为漫画图")
     fallback_cached_images: List[str] = Field(default=[])
     replace_existing: bool = True
 
