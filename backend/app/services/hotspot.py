@@ -35,10 +35,17 @@ NEWSNOW_SOURCES = {
     "baidu": ("百度热搜", "🔍", "news_hot", "全网焦点"),
     "toutiao": ("今日头条", "🔴", "news_hot", "今日头条"),
     "36kr": ("36氪", "⚡", "news_tech", "科技创投"),
+    "ithome": ("IT之家", "🖥️", "news_tech", "硬核科技"),
+    "wallstreetcn-hot": ("华尔街见闻", "📈", "news_finance", "产经深度"),
     "bilibili": ("哔哩哔哩", "📺", "news_entertainment", "年轻人文化"),
     "douyin": ("抖音", "🎵", "news_entertainment", "短视频热点"),
     "tieba": ("百度贴吧", "🟤", "news_discussion", "社区热议"),
 }
+
+HARDTECH_KEYWORDS_RE = re.compile(
+    r"航天|火箭|卫星|神舟|长征|空间站|嫦娥|探月|航展|发动机|大飞机|C919|芯片|光刻|晶圆|半导体|算力|大模型|AI|人工智能|机器人|人形|具身|大桥|高铁|铁路|隧道|盾构|跨海|特高压|水电|核电|风电|光伏|储能|电池|固态|新能源|宁德|比亚迪|华为|低空|无人机|量子|超算|深海|邮轮|造船|港口|自动驾驶|智驾|工业软件|国产替代|商业航天|基建",
+    re.IGNORECASE,
+)
 
 TOPIC_ONLY_PLATFORMS = {"weibo", "baidu", "tieba", "bilibili", "douyin"}
 TOPIC_ONLY_URL_RE = re.compile(
@@ -556,7 +563,9 @@ class HotspotService:
             PlatformOption(id="weixin", name="微信公众号", icon="🟢", count=p_counts.get("weixin", 0)),
             PlatformOption(id="zhihu", name="知乎", icon="🔵", count=p_counts.get("zhihu", 0)),
             PlatformOption(id="36kr", name="36氪", icon="⚡", count=p_counts.get("36kr", 0)),
+            PlatformOption(id="ithome", name="IT之家", icon="🖥️", count=p_counts.get("ithome", 0)),
             PlatformOption(id="huxiu", name="虎嗅网", icon="🐯", count=p_counts.get("huxiu", 0)),
+            PlatformOption(id="wallstreetcn-hot", name="华尔街见闻", icon="📈", count=p_counts.get("wallstreetcn-hot", 0)),
             PlatformOption(id="qqnews", name="腾讯新闻", icon="🐧", count=p_counts.get("qqnews", 0)),
             PlatformOption(id="baidu", name="百度", icon="🔍", count=p_counts.get("baidu", 0)),
             PlatformOption(id="weibo", name="微博", icon="🟡", count=p_counts.get("weibo", 0)),
@@ -596,8 +605,8 @@ class HotspotService:
             "success": True,
             "total": len(all_items),
             "updated_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            # Version 6 adds real article published_at / published_ts for time sorting.
-            "cache_version": 6,
+            # Version 7 adds IT之家/华尔街见闻 hard-tech & industrial feeds.
+            "cache_version": 7,
             "only_articles": True,
             "platforms": [p.model_dump() for p in platforms],
             "categories": categories,
@@ -637,7 +646,7 @@ class HotspotService:
                     updated_at_str = data.get("updated_at", "")
                     if updated_at_str:
                         updated_time = datetime.datetime.strptime(updated_at_str, "%Y-%m-%d %H:%M:%S")
-                        if data.get("cache_version") == 6 and (datetime.datetime.now() - updated_time).total_seconds() < 900:
+                        if data.get("cache_version") == 7 and (datetime.datetime.now() - updated_time).total_seconds() < 900:
                             items = [HotspotItem(**item) for item in data.get("items", [])]
             except Exception as e:
                 print(f"Read cache error: {e}")
@@ -673,8 +682,15 @@ class HotspotService:
             items = [i for i in items if i.is_official]
         elif filter_type == "viral":
             items = [i for i in items if (not i.is_official and (i.rank <= 10 or i.badge_type == "viral"))]
+        elif filter_type == "hard_tech":
+            items = [
+                i for i in items
+                if i.category == "news_tech"
+                or i.platform in ("ithome", "36kr", "huxiu")
+                or bool(HARDTECH_KEYWORDS_RE.search(f"{i.title} {i.abstract}"))
+            ]
         elif filter_type == "tech_finance":
-            items = [i for i in items if i.category in ["news_tech", "news_finance", "technology", "finance"] or i.platform in ["36kr", "huxiu"]]
+            items = [i for i in items if i.category in ["news_tech", "news_finance", "technology", "finance"] or i.platform in ["36kr", "ithome", "huxiu", "wallstreetcn-hot"]]
         elif filter_type == "entertainment_life":
             items = [i for i in items if i.category in ["news_entertainment", "entertainment", "health", "culture", "life"] or i.platform in ["bilibili", "douyin"]]
 

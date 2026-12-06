@@ -67,6 +67,7 @@ class RewriteRequest(BaseModel):
     # 标题模式：steady（稳妥权威陈述）/ moderate（温和信息流设问）/ traffic（流量悬念，附风险提示）
     title_mode: str = Field("steady", description="标题模式：steady, moderate, traffic")
     quality_tier: str = Field("master", description="speed, deep, master")
+    account_persona: Literal["yunbian_hardtech", "general"] = Field("yunbian_hardtech", description="账号人设赛道")
     source_name: Optional[str] = Field(None, description="已验证的信源媒体名称，如新华社、人民日报")
     include_source_note: bool = Field(False, description="是否在文末附带信源声明与改写提示")
     safe_interaction: bool = True  # 是否使用温和开放式互动，禁用二元对立站队
@@ -198,6 +199,7 @@ class FixRequest(BaseModel):
     source_url: Optional[str] = None
     scene: str = "political_authoritative"
     quality_tier: str = Field("master", description="speed, deep, master")
+    account_persona: Literal["yunbian_hardtech", "general"] = Field("yunbian_hardtech", description="账号人设赛道")
     include_source_note: bool = False
     commentary_angle: Literal["balanced", "livelihood", "industry", "constructive"] = "balanced"
     commentary_stance: Literal["neutral", "mild_critique", "constructive_appeal", "supportive"] = "neutral"

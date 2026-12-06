@@ -216,6 +216,7 @@
         <!-- 分类快速筛选（自动换行防截断） -->
         <div id="hotspotFilterArea" class="flex flex-wrap items-center gap-1 text-[11px]">
           <button onclick="filterHotspots('all', this)" class="hotspot-tab px-2 py-0.5 rounded-md font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] shadow-sm cursor-pointer whitespace-nowrap shrink-0">全部</button>
+          <button onclick="filterHotspots('hard_tech', this)" class="hotspot-tab px-2 py-0.5 rounded-md font-medium bg-[var(--content)] text-[var(--muted-foreground)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary)] cursor-pointer whitespace-nowrap shrink-0">🛠️ 硬核/基建</button>
           <button onclick="filterHotspots('official', this)" class="hotspot-tab px-2 py-0.5 rounded-md font-medium bg-[var(--content)] text-[var(--muted-foreground)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary)] cursor-pointer whitespace-nowrap shrink-0">时政</button>
           <button onclick="filterHotspots('viral', this)" class="hotspot-tab px-2 py-0.5 rounded-md font-medium bg-[var(--content)] text-[var(--muted-foreground)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary)] cursor-pointer whitespace-nowrap shrink-0">热议</button>
           <button onclick="filterHotspots('tech_finance', this)" class="hotspot-tab px-2 py-0.5 rounded-md font-medium bg-[var(--content)] text-[var(--muted-foreground)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary)] cursor-pointer whitespace-nowrap shrink-0">科技财经</button>
@@ -301,6 +302,18 @@
           <div class="flex items-center justify-between">
             <span class="text-xs font-bold tracking-tight">2. 选择创作方式</span>
             <span id="leftModeBannerText" class="text-[11px] text-[var(--muted-foreground)] truncate max-w-[180px]">忠于事实与引语重组</span>
+          </div>
+
+          <!-- 云边拾字专属账号人设与一键变现模板 -->
+          <div class="p-2 rounded-lg bg-[var(--primary-soft)]/55 border border-[var(--border)] flex items-center justify-between gap-2 text-[11px]">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="font-bold text-[var(--primary)] shrink-0">人设:</span>
+              <select id="accountPersona" onchange="syncAccountPersona('composer')" class="h-6 px-1.5 rounded border border-[var(--border)] bg-[var(--card)] text-[11px] font-semibold min-w-0">
+                <option value="yunbian_hardtech">🛰️ 云边拾字·硬核基建</option>
+                <option value="general">📄 通用均衡风格</option>
+              </select>
+            </div>
+            <button type="button" onclick="applyYunbianPreset()" class="btn-secondary h-6 px-2 rounded text-[11px] font-semibold shrink-0 cursor-pointer" title="切到：话题点评 + 行业观察 + 漫画配图">套用模板</button>
           </div>
 
           <!-- 3选1 干净分段 -->
@@ -550,6 +563,10 @@
               <div class="text-[11px] font-semibold text-[var(--danger)]">⚠️ 避坑提醒：</div>
               <ul id="commentaryRisksList" class="text-[11px] text-[var(--muted-foreground)] list-disc pl-4 space-y-0.5"></ul>
             </div>
+            <div id="commentaryHumanHintsRow" class="hidden space-y-1 pt-1 border-t border-[var(--border)]">
+              <div class="text-[11px] font-semibold text-[var(--primary)]">✍️ 云边拾字 · 发文前 2 分钟去 AI 原创化手改建议（助推单价与过原创）：</div>
+              <ul id="commentaryHumanHintsList" class="text-[11px] text-[var(--foreground)] list-disc pl-4 space-y-0.5"></ul>
+            </div>
           </div>
 
           <!-- 头条发文摘要与标签工具箱 -->
@@ -760,6 +777,13 @@
           <span class="font-semibold">默认将原文配图转为漫画图（图生漫）</span>
           <input type="checkbox" id="cfgConvertSourceToComic" onchange="syncComicToggle('modal'); updateAdvSummary();" class="accent-[var(--primary)] cursor-pointer" />
         </label>
+        <div>
+          <label class="block font-semibold mb-1">默认账号人设赛道</label>
+          <select id="cfgAccountPersona" onchange="syncAccountPersona('modal')" class="w-full p-2.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs">
+            <option value="yunbian_hardtech">🛰️ 云边拾字 · 硬核科技与大国基建</option>
+            <option value="general">📄 通用均衡风格</option>
+          </select>
+        </div>
         <div class="pt-2 border-t border-[var(--border)]">
           <label class="flex items-center justify-between cursor-pointer">
             <span class="font-semibold">生图使用独立 Key 与地址</span>
@@ -1054,6 +1078,40 @@
     function toggleSourceSidebar() {
       const el = document.getElementById("sourceSidebar");
       if (el) el.classList.toggle("hidden");
+    }
+
+    function syncAccountPersona(source) {
+      const comp = document.getElementById("accountPersona");
+      const modal = document.getElementById("cfgAccountPersona");
+      const val = (source === "modal" ? modal?.value : comp?.value) || "yunbian_hardtech";
+      if (comp && comp.value !== val) comp.value = val;
+      if (modal && modal.value !== val) modal.value = val;
+    }
+
+    function applyYunbianPreset() {
+      const compPersona = document.getElementById("accountPersona");
+      if (compPersona) compPersona.value = "yunbian_hardtech";
+      syncAccountPersona("composer");
+      selectContentType("article");
+      switchScene("topic_commentary");
+      const angleEl = document.querySelector('input[name="commentaryAngle"][value="industry"]');
+      if (angleEl) angleEl.checked = true;
+      const stanceEl = document.getElementById("commentaryStance");
+      if (stanceEl) stanceEl.value = "neutral";
+      const audEl = document.getElementById("targetAudience");
+      if (audEl) audEl.value = "general";
+      const platEl = document.getElementById("commentaryPlatform");
+      if (platEl) platEl.value = "toutiao";
+      const noteEl = document.getElementById("includeSourceNote");
+      if (noteEl) noteEl.checked = false;
+      const aiToggle = document.getElementById("aiImageToggle");
+      if (aiToggle) aiToggle.checked = true;
+      toggleAiImageOptions();
+      const styleEl = document.getElementById("imageStyle");
+      if (styleEl) styleEl.value = "comic";
+      syncImageStyle("composer");
+      updateAdvSummary();
+      showToast("已套用【云边拾字】硬核行业点评 + 漫图模板（发文勿直接勾头条首发）");
     }
 
     function syncImageStyle(source) {
@@ -1470,6 +1528,12 @@
           document.getElementById("imageSourcePref").value = cfg.image_source_preference;
         }
         if (cfg.image_mode) document.getElementById("imageMode").value = cfg.image_mode;
+        if (cfg.account_persona) {
+          const pComp = document.getElementById("accountPersona");
+          const pModal = document.getElementById("cfgAccountPersona");
+          if (pComp) pComp.value = cfg.account_persona;
+          if (pModal) pModal.value = cfg.account_persona;
+        }
         if (cfg.image_style) {
           document.getElementById("imageStyle").value = cfg.image_style;
           const modalStyleEl = document.getElementById("cfgImageStyle");
@@ -1519,6 +1583,7 @@
         image_base_url: document.getElementById("cfgImageBaseUrl").value.trim(),
         image_api_key: document.getElementById("cfgImageApiKey").value.trim(),
         quality_tier: document.querySelector('input[name="qualityTier"]:checked')?.value || "master",
+        account_persona: document.getElementById("accountPersona")?.value || document.getElementById("cfgAccountPersona")?.value || "yunbian_hardtech",
         ai_image_enabled: document.getElementById("aiImageToggle").checked,
         image_mode: document.getElementById("imageMode").value,
         image_style: document.getElementById("imageStyle").value,
@@ -2033,6 +2098,7 @@
         source_name: sourceName,
         include_source_note: document.getElementById("includeSourceNote").checked && Boolean(sourceName),
         quality_tier: document.querySelector('input[name="qualityTier"]:checked')?.value || "master",
+        account_persona: document.getElementById("accountPersona")?.value || document.getElementById("cfgAccountPersona")?.value || "yunbian_hardtech",
         generate_images: currentContentType === "article" && document.getElementById("aiImageToggle").checked,
         image_mode: document.getElementById("imageMode").value,
         image_style: document.getElementById("imageStyle").value,
@@ -2136,13 +2202,19 @@
     function renderCommentaryKit(kit) {
       const card = document.getElementById("commentaryKitCard");
       if (!card) return;
-      if (!kit || (!kit.topic_insight && !(kit.golden_quotes || []).length && !(kit.risk_tips || []).length)) {
+      const hasContent = kit && (
+        kit.topic_insight
+        || (kit.golden_quotes || []).length
+        || (kit.risk_tips || []).length
+        || (kit.human_edit_hints || []).length
+      );
+      if (!hasContent) {
         card.classList.add("hidden");
         return;
       }
       card.classList.remove("hidden");
       const metaEl = document.getElementById("commentaryKitMeta");
-      if (metaEl) metaEl.innerText = [kit.platform_label, kit.stance_label, kit.audience_label].filter(Boolean).join(" · ");
+      if (metaEl) metaEl.innerText = [kit.persona_label, kit.platform_label, kit.stance_label, kit.audience_label].filter(Boolean).join(" · ");
 
       const insRow = document.getElementById("commentaryInsightRow");
       if (insRow) {
@@ -2181,6 +2253,19 @@
           const li = document.createElement("li");
           li.innerText = rk;
           rList.appendChild(li);
+        });
+      }
+
+      const hRow = document.getElementById("commentaryHumanHintsRow");
+      const hList = document.getElementById("commentaryHumanHintsList");
+      if (hRow && hList) {
+        hList.innerHTML = "";
+        const hints = Array.isArray(kit.human_edit_hints) ? kit.human_edit_hints : [];
+        hRow.classList.toggle("hidden", hints.length === 0);
+        hints.forEach(h => {
+          const li = document.createElement("li");
+          li.innerText = h;
+          hList.appendChild(li);
         });
       }
     }
@@ -2471,6 +2556,7 @@
             source_content: getAuditOriginalText(),
             source_url: getActiveSourceUrl(),
             quality_tier: document.querySelector('input[name="qualityTier"]:checked')?.value || "master",
+        account_persona: document.getElementById("accountPersona")?.value || document.getElementById("cfgAccountPersona")?.value || "yunbian_hardtech",
             include_source_note: document.getElementById("includeSourceNote").checked && Boolean(document.getElementById("sourceNameInput").value.trim()),
             scene: getSelectedScene(),
             commentary_angle: getSelectedCommentaryAngle(),
@@ -2617,11 +2703,13 @@
 
     const ARTICLE_MODE_PLATFORMS = [
       { id: "all", name: "全网", icon: "📄" },
+      { id: "ithome", name: "IT之家", icon: "🖥️" },
+      { id: "36kr", name: "36氪", icon: "⚡" },
+      { id: "huxiu", name: "虎嗅", icon: "🐯" },
+      { id: "wallstreetcn-hot", name: "见闻", icon: "📈" },
       { id: "toutiao", name: "头条", icon: "🔴" },
       { id: "weixin", name: "公众号", icon: "🟢" },
       { id: "zhihu", name: "知乎", icon: "🔵" },
-      { id: "36kr", name: "36氪", icon: "⚡" },
-      { id: "huxiu", name: "虎嗅", icon: "🐯" },
       { id: "qqnews", name: "腾讯", icon: "🐧" }
     ];
 
@@ -2876,11 +2964,14 @@
       });
     }
 
+    const HARD_TECH_RE = /航天|火箭|卫星|神舟|长征|空间站|嫦娥|探月|航展|发动机|大飞机|C919|芯片|光刻|晶圆|半导体|算力|大模型|AI|人工智能|机器人|人形|具身|大桥|高铁|铁路|隧道|盾构|跨海|特高压|水电|核电|风电|光伏|储能|电池|固态|新能源|宁德|比亚迪|华为|低空|无人机|量子|超算|深海|邮轮|造船|港口|自动驾驶|智驾|工业|商业航天|基建/i;
+
     function filterItemsByCategory(items, cat) {
       if (cat === "all") return items;
+      if (cat === "hard_tech") return items.filter(i => i.category === "news_tech" || ["ithome", "36kr", "huxiu"].includes(i.platform) || HARD_TECH_RE.test(`${i.title || ""} ${i.abstract || ""}`));
       if (cat === "official") return items.filter(i => i.is_official || i.category === "news_political");
       if (cat === "viral") return items.filter(i => !i.is_official && (i.comments_count >= 12 || i.likes_count >= 100 || i.badge_type === "viral" || i.rank <= 3));
-      if (cat === "tech_finance") return items.filter(i => ["news_tech", "news_finance"].includes(i.category) || ["36kr", "huxiu"].includes(i.platform));
+      if (cat === "tech_finance") return items.filter(i => ["news_tech", "news_finance"].includes(i.category) || ["36kr", "ithome", "huxiu", "wallstreetcn-hot"].includes(i.platform));
       if (cat === "entertainment_life") return items.filter(i => ["news_entertainment", "health", "life"].includes(i.category) || ["bilibili", "douyin"].includes(i.platform));
       return items;
     }

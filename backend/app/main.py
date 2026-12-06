@@ -282,7 +282,8 @@ async def execute_rewrite_pipeline(req: RewriteRequest, on_log: Optional[Callabl
             commentary_angle=req.commentary_angle,
             commentary_stance=req.commentary_stance,
             target_audience=req.target_audience,
-            commentary_platform=req.commentary_platform
+            commentary_platform=req.commentary_platform,
+            account_persona=req.account_persona,
         )
 
         selected_title = titles[0] if titles else req.title
@@ -355,6 +356,7 @@ async def execute_rewrite_pipeline(req: RewriteRequest, on_log: Optional[Callabl
                     similarity_res=sim_res,
                     quality_tier=req.quality_tier,
                     source_url=req.source_url or "",
+                    account_persona=req.account_persona,
                 )
                 if fix_res.success:
                     content = fix_res.content
@@ -635,6 +637,7 @@ async def fix_and_boost_article(req: FixRequest):
             similarity_res=sim_res if isinstance(sim_res, dict) else None,
             quality_tier=req.quality_tier,
             source_url=req.source_url or "",
+            account_persona=req.account_persona,
         )
         return res
     except Exception as e:

@@ -336,11 +336,14 @@ class ArticleAuditor:
         similarity_res: Dict[str, Any] | None = None,
         quality_tier: str = "master",
         source_url: str = "",
+        account_persona: str = "yunbian_hardtech",
     ) -> FixResponse:
         """
         一键定向智能修复与自动提分至 90+ 分
         """
         format_rule = "保持为一条 140-350 字（不超过 400 字）的微头条短动态，不要扩写成长文或添加标题、小标题、摘要、来源尾注。" if content_type == "micro_headline" else "保持文章体裁与现有结构。"
+        if account_persona == "yunbian_hardtech":
+            format_rule += " 当前账号为「云边拾字（硬核科技与大国基建翻译官）」，提分润色时请保持沉稳有尺度的工程/产业解读口吻与长短句交错感，不要改回机械 AI 排比。"
         if scene == "topic_commentary":
             format_rule += f" 当前为话题点评/时评稿（视角：{commentary_angle} · 立场：{commentary_stance} · 适配：{commentary_platform}），提分时重点优化开篇钩子（不复述新闻）、反常识/换位洞察与短句节奏，严禁虚构事实细节或制造极端对立。"
         fix_prompt = f"""你是一名审慎的中文内容编辑。

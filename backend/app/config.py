@@ -27,6 +27,7 @@ class AppConfig(BaseModel):
     image_model: str = Field(default="dall-e-3", description="生图模型")
 
     # 创作策略偏好
+    account_persona: str = Field(default="yunbian_hardtech", description="账号人设赛道: yunbian_hardtech(云边拾字·硬核科技基建), general(通用平衡)")
     quality_tier: str = Field(default="master", description="转写质量档位: speed, deep, master")
     ai_image_enabled: bool = Field(default=True, description="是否开启AI生图")
     image_mode: str = Field(default="3", description="配图模式: 1, 3, inline")
