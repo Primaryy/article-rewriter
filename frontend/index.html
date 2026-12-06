@@ -283,12 +283,15 @@
             <p id="parsedSnippet" class="text-[11px] text-[var(--muted-foreground)] line-clamp-2 leading-relaxed"></p>
             <p id="badgeDesc" class="hidden"></p>
             <!-- 平台查重一行状态提示，详情点开右侧抽屉 -->
-            <div id="platformSimilarityBox" class="hidden pt-1.5 border-t border-[var(--border)] flex items-center justify-between gap-2 text-[11px]">
-              <span id="simRiskBadge" class="font-semibold truncate">⏳ 正在检验头条同题...</span>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <button type="button" onclick="openDetailDrawer('sim')" class="underline text-[var(--foreground)] cursor-pointer">明细</button>
-                <button type="button" onclick="checkPlatformSimilarity()" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer" title="重新查重">↻</button>
+            <div id="platformSimilarityBox" class="hidden pt-1.5 border-t border-[var(--border)] space-y-1 text-[11px]">
+              <div class="flex items-center justify-between gap-2">
+                <span id="simRiskBadge" class="font-semibold truncate">⏳ 正在检验头条同题...</span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" onclick="openDetailDrawer('sim')" class="underline text-[var(--foreground)] cursor-pointer">明细</button>
+                  <button type="button" onclick="checkPlatformSimilarity()" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer" title="重新查重">↻</button>
+                </div>
               </div>
+              <div id="simFirstPublishMini" class="hidden text-[11px] font-semibold leading-snug"></div>
             </div>
           </div>
         </div>
@@ -529,6 +532,9 @@
             </div>
           </div>
 
+          <!-- 严格平台首发建议条 -->
+          <div id="firstPublishBanner" class="hidden p-3.5 rounded-xl border space-y-1.5 text-xs"></div>
+
           <!-- 话题点评策划锦囊（有数据时展示） -->
           <div id="commentaryKitCard" class="hidden p-3.5 rounded-xl border border-[var(--border)] bg-[var(--content)]/60 space-y-2">
             <div class="flex items-center justify-between gap-2 flex-wrap">
@@ -602,6 +608,7 @@
             <span id="drawerSimHeadline" class="font-bold text-sm">尚未执行查重</span>
             <button type="button" onclick="checkPlatformSimilarity()" class="btn-secondary h-7 px-2.5 rounded-md text-xs cursor-pointer">🔄 重新查重</button>
           </div>
+          <div id="simFirstPublishBox" class="hidden"></div>
           <p id="simSummaryText" class="text-xs text-[var(--foreground)] leading-relaxed"></p>
           <p id="simRecommendText" class="text-xs text-[var(--muted-foreground)] leading-relaxed bg-[var(--content)] p-3 rounded-lg border border-[var(--border)]"></p>
           <div id="simMatchList" class="space-y-2"></div>
@@ -632,6 +639,9 @@
             <div id="badgePoliticalSafe" class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)] text-center"></div>
             <div id="badgeSourceNote" class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)] text-center"></div>
           </div>
+
+          <!-- 严格平台首发建议卡 -->
+          <div id="auditFirstPublishBox" class="hidden"></div>
 
           <!-- 总分卡与一键修复 -->
           <div id="scoreBanner" class="p-4 rounded-xl border border-[var(--border)] bg-[var(--content)]/60 space-y-3">
@@ -1681,7 +1691,7 @@
         const data = await res.json();
         if (data.success) {
           setActiveWatchItem(null);
-          currentParsedData = { title: data.title, content: data.content, images: data.images || [] };
+          currentParsedData = { title: data.title, content: data.content, images: data.images || [], url: data.source_url || url };
           syncOriginalRefFromParsed(true);
           document.getElementById("parsedInfoBox").classList.remove("hidden");
           document.getElementById("parsedTitle").innerText = data.title || "解析成功";
@@ -1763,11 +1773,80 @@
       showToast("手动正文导入成功");
     }
 
+    function getActiveSourceUrl() {
+      return currentParsedData?.url || document.getElementById("articleUrl")?.value?.trim() || "";
+    }
+
+    function renderFirstPublishCard(targetEl, advice, compact = false) {
+      if (!targetEl) return;
+      if (!advice) {
+        targetEl.classList.add("hidden");
+        targetEl.innerHTML = "";
+        return;
+      }
+      const themeMap = {
+        allow_commentary_first: {
+          wrap: "border-emerald-300 bg-emerald-50/75 text-emerald-950",
+          badge: "bg-emerald-100 text-emerald-800 border-emerald-300",
+        },
+        caution_followup: {
+          wrap: "border-amber-300 bg-amber-50/80 text-amber-950",
+          badge: "bg-amber-100 text-amber-800 border-amber-300",
+        },
+        unverified: {
+          wrap: "border-slate-300 bg-slate-50/85 text-slate-900",
+          badge: "bg-slate-200 text-slate-800 border-slate-300",
+        },
+        forbid_first_publish: {
+          wrap: "border-rose-300 bg-rose-50/80 text-rose-950",
+          badge: "bg-rose-100 text-rose-800 border-rose-300",
+        },
+      };
+      const t = themeMap[advice.verdict] || themeMap.forbid_first_publish;
+      const overlapPill = typeof advice.source_overlap_ratio === "number"
+        ? `<span class="px-2 py-0.5 rounded-full border text-[11px] font-mono ${t.badge}">非引语重合度 ${Math.round(advice.source_overlap_ratio * 100)}%</span>`
+        : "";
+      const reasons = Array.isArray(advice.reasons) ? advice.reasons : [];
+      const tips = Array.isArray(advice.action_tips) ? advice.action_tips : [];
+
+      targetEl.className = `${compact ? "p-3.5 rounded-xl" : "p-3 rounded-xl"} border space-y-1.5 text-xs ${t.wrap}`;
+      if (compact) {
+        const previewReasons = reasons.slice(0, 2).map(r => `<li>${escHtml(r)}</li>`).join("");
+        const topTip = tips[0] ? `<div class="text-[11px] font-medium pt-0.5">${escHtml(tips[0])}</div>` : "";
+        targetEl.innerHTML = `
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="font-bold text-xs">${escHtml(advice.label || "平台首发建议")}</span>
+            <div class="flex items-center gap-1.5">
+              ${overlapPill}
+              <button type="button" onclick="openDetailDrawer('audit')" class="underline text-[11px] font-semibold cursor-pointer">查看全部依据 ›</button>
+            </div>
+          </div>
+          <p class="text-[11px] leading-relaxed">${escHtml(advice.headline || "")}</p>
+          ${previewReasons ? `<ul class="text-[11px] list-disc pl-4 space-y-0.5 leading-snug">${previewReasons}</ul>` : ""}
+          ${topTip}
+        `;
+        return;
+      }
+
+      targetEl.innerHTML = `
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="font-bold text-xs">${escHtml(advice.label || "平台首发建议")}</span>
+          ${overlapPill}
+        </div>
+        <p class="text-[11px] font-medium leading-relaxed">${escHtml(advice.headline || "")}</p>
+        ${reasons.length ? `<ul class="text-[11px] list-disc pl-4 space-y-0.5 leading-relaxed">${reasons.map(r => `<li>${escHtml(r)}</li>`).join("")}</ul>` : ""}
+        ${tips.length ? `<div class="pt-1 border-t border-black/10 space-y-0.5 text-[11px]">${tips.map(tip => `<div>👉 ${escHtml(tip)}</div>`).join("")}</div>` : ""}
+        ${advice.check_scope ? `<div class="text-[10px] opacity-75">核验范围：${escHtml(advice.check_scope)}</div>` : ""}
+      `;
+    }
+
     async function checkPlatformSimilarity(sourceUrl = "") {
       const box = document.getElementById("platformSimilarityBox");
       const badge = document.getElementById("simRiskBadge");
+      const miniFp = document.getElementById("simFirstPublishMini");
       const capSim = document.getElementById("capsuleSimText");
       const drawerHead = document.getElementById("drawerSimHeadline");
+      const simFpBox = document.getElementById("simFirstPublishBox");
       const sumEl = document.getElementById("simSummaryText");
       const recEl = document.getElementById("simRecommendText");
       const listEl = document.getElementById("simMatchList");
@@ -1775,7 +1854,8 @@
 
       box.classList.remove("hidden");
       badge.className = "font-semibold truncate text-[var(--warning)]";
-      badge.innerText = "⏳ 检验头条查重中...";
+      badge.innerText = "⏳ 检验头条与全网查重中...";
+      if (miniFp) miniFp.classList.add("hidden");
       if (capSim) capSim.innerText = "🔍 查重预检：检测中";
 
       try {
@@ -1785,33 +1865,45 @@
           body: JSON.stringify({
             title: currentParsedData.title || "",
             content: (currentParsedData.content || "").slice(0, 1200),
-            source_url: sourceUrl || document.getElementById("articleUrl")?.value?.trim() || ""
+            source_url: sourceUrl || getActiveSourceUrl(),
+            scene: getSelectedScene(),
+            content_type: currentContentType
           })
         });
         const data = await res.json();
         if (!data.success) {
           badge.innerText = "⚠️ 查重暂不可用";
           if (capSim) capSim.innerText = "🔍 查重预检：未就绪";
+          renderFirstPublishCard(simFpBox, data.first_publish_advice || null, false);
           return;
         }
         const colorMap = {
           fresh: "text-[var(--success)]",
           crowded: "text-[var(--warning)]",
-          stale: "text-[var(--danger)]"
+          stale: "text-[var(--danger)]",
+          uncertain: "text-[var(--danger)]"
         };
         const shortTag = {
-          fresh: "🟢 首发良好",
+          fresh: "🟢 站内暂未撞车",
           crowded: `🟡 同题 ${data.high_sim_count} 篇`,
-          stale: `🔴 高重复 ${data.high_sim_count} 篇`
+          stale: `🔴 高重复 ${data.high_sim_count} 篇`,
+          uncertain: "❓ 查重受限"
         };
         badge.className = `font-semibold truncate ${colorMap[data.status] || ""}`;
         badge.innerText = shortTag[data.status] || data.risk_label;
+        const fpAdv = data.first_publish_advice || null;
+        if (miniFp && fpAdv?.label) {
+          miniFp.classList.remove("hidden");
+          miniFp.className = `text-[11px] font-semibold leading-snug ${fpAdv.allow_first_publish ? "text-[var(--warning)]" : "text-[var(--danger)]"}`;
+          miniFp.innerText = fpAdv.label;
+        }
         if (capSim) capSim.innerText = `查重：${shortTag[data.status] || data.risk_label}`;
 
         if (drawerHead) {
           drawerHead.className = `font-bold text-sm ${colorMap[data.status] || ""}`;
           drawerHead.innerText = data.risk_label || "查重结果";
         }
+        renderFirstPublishCard(simFpBox, fpAdv, false);
         if (sumEl) sumEl.innerText = data.summary || "";
         if (recEl) recEl.innerText = data.recommendation || "";
 
@@ -1825,9 +1917,11 @@
               : `<span class="font-semibold line-clamp-2">${escHtml(m.title)}</span>`;
             const tag = m.match_origin === "local_history"
               ? `<span class="px-1.5 py-0.5 rounded bg-[var(--danger-soft)] text-[var(--danger)] font-semibold">本地已写</span>`
-              : (m.is_official
-                ? `<span class="px-1.5 py-0.5 rounded bg-[var(--content)] text-[var(--foreground)] border border-[var(--border)] font-semibold">官媒</span>`
-                : `<span class="px-1.5 py-0.5 rounded bg-[var(--warning-soft)] text-[var(--warning)] font-semibold">非官媒/账号</span>`);
+              : (m.match_origin === "external_news"
+                ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 font-semibold">全网新闻</span>`
+                : (m.is_official
+                  ? `<span class="px-1.5 py-0.5 rounded bg-[var(--content)] text-[var(--foreground)] border border-[var(--border)] font-semibold">官媒</span>`
+                  : `<span class="px-1.5 py-0.5 rounded bg-[var(--warning-soft)] text-[var(--warning)] font-semibold">非官媒/账号</span>`));
             return `
               <div class="p-2.5 rounded-lg bg-[var(--content)]/60 border border-[var(--border)] space-y-1">
                 <div class="flex items-center justify-between gap-2">
@@ -1842,7 +1936,8 @@
         }
       } catch (err) {
         badge.className = "font-semibold truncate text-[var(--muted-foreground)]";
-        badge.innerText = "⚠️ 查重连接失败";
+        badge.innerText = "⚠️ 查重连接失败（禁止盲选首发）";
+        if (miniFp) miniFp.classList.add("hidden");
       }
     }
 
@@ -1912,6 +2007,8 @@
       btn.disabled = true;
 
       resetProgressBar("🚀 开始生成流程", "正在执行转写前查重与策略检查...");
+      renderFirstPublishCard(document.getElementById("firstPublishBanner"), null);
+      renderFirstPublishCard(document.getElementById("auditFirstPublishBox"), null);
       progressState.status = "running";
       progressState.activeIdx = 0;
       renderProgressBar();
@@ -1921,6 +2018,7 @@
         content: currentParsedData.content,
         source_title: currentParsedData.title,
         source_content: currentParsedData.content,
+        source_url: getActiveSourceUrl(),
         content_type: currentContentType,
         scene: getSelectedScene(),
         commentary_angle: getSelectedCommentaryAngle(),
@@ -2248,7 +2346,9 @@
             content_type: currentContentType,
             source_title: currentParsedData.title,
             source_content: getAuditOriginalText(),
-            quality_tier: "master"
+            source_url: getActiveSourceUrl(),
+            include_source_note: document.getElementById("includeSourceNote").checked && Boolean(document.getElementById("sourceNameInput").value.trim()),
+            quality_tier: document.querySelector('input[name="qualityTier"]:checked')?.value || "master"
           })
         });
         const data = await res.json();
@@ -2268,6 +2368,8 @@
     function renderAudit(data) {
       const score = data.total_score;
       const passed = data.passed_gate;
+      renderFirstPublishCard(document.getElementById("firstPublishBanner"), data.first_publish_advice || null, true);
+      renderFirstPublishCard(document.getElementById("auditFirstPublishBox"), data.first_publish_advice || null, false);
       const setBadge = (id, ok, title, okTxt, badTxt, warnMode = false) => {
         const el = document.getElementById(id);
         if (!el) return;
@@ -2363,6 +2465,9 @@
             content: currentRewrittenData.content,
             source_title: currentParsedData.title,
             source_content: getAuditOriginalText(),
+            source_url: getActiveSourceUrl(),
+            quality_tier: document.querySelector('input[name="qualityTier"]:checked')?.value || "master",
+            include_source_note: document.getElementById("includeSourceNote").checked && Boolean(document.getElementById("sourceNameInput").value.trim()),
             scene: getSelectedScene(),
             commentary_angle: getSelectedCommentaryAngle(),
             commentary_stance: getSelectedCommentaryStance(),

@@ -56,6 +56,7 @@ class RewriteRequest(BaseModel):
     content: str
     source_title: Optional[str] = None
     source_content: Optional[str] = None
+    source_url: Optional[str] = None
     content_type: Literal["article", "micro_headline"] = Field("article", description="发布内容类型：article 或 micro_headline")
     # 场景分类：political_authoritative（时政权威文稿）/ general_info（普通资讯/科技科普）/ topic_commentary（话题点评与时评观点）
     scene: str = Field("political_authoritative", description="场景：political_authoritative, general_info 或 topic_commentary")
@@ -82,6 +83,8 @@ class SimilarityCheckRequest(BaseModel):
     title: str
     content: str = ""
     source_url: Optional[str] = None
+    scene: str = "general_info"
+    content_type: Literal["article", "micro_headline"] = "article"
 
 
 class PlatformMatchItem(BaseModel):
@@ -93,12 +96,29 @@ class PlatformMatchItem(BaseModel):
     similarity: float = 0.0
     url: str = ""
     is_official: bool = False
-    match_origin: str = "toutiao_platform"
+    match_origin: str = "toutiao_platform"  # toutiao_platform | external_news | local_history
+
+
+class FirstPublishAdvice(BaseModel):
+    verdict: Literal[
+        "allow_commentary_first",
+        "caution_followup",
+        "forbid_first_publish",
+        "unverified",
+    ] = "forbid_first_publish"
+    label: str = "❌ 不建议勾选平台首发"
+    allow_first_publish: bool = False
+    risk_level: Literal["low", "medium", "high", "unknown"] = "high"
+    headline: str = ""
+    reasons: List[str] = []
+    action_tips: List[str] = []
+    source_overlap_ratio: Optional[float] = None
+    check_scope: str = ""
 
 
 class SimilarityCheckResponse(BaseModel):
     success: bool
-    status: Literal["fresh", "crowded", "stale"] = "fresh"
+    status: Literal["fresh", "crowded", "stale", "uncertain"] = "fresh"
     risk_label: str = ""
     summary: str = ""
     recommendation: str = ""
@@ -106,8 +126,10 @@ class SimilarityCheckResponse(BaseModel):
     high_sim_count: int = 0
     self_media_high_sim_count: int = 0
     local_duplicate_count: int = 0
+    external_hits: int = 0
     earliest_pub_time: str = ""
     matches: List[PlatformMatchItem] = []
+    first_publish_advice: Optional[FirstPublishAdvice] = None
     error: Optional[str] = None
 
 
@@ -145,6 +167,7 @@ class AuditResponse(BaseModel):
     dimensions: List[ScoreDimension] = []
     diagnosis: List[str] = []
     violations: List[ViolationItem] = []
+    first_publish_advice: Optional[FirstPublishAdvice] = None
     error: Optional[str] = None
 
 
@@ -171,7 +194,10 @@ class FixRequest(BaseModel):
     content: str
     source_title: Optional[str] = None
     source_content: Optional[str] = None
+    source_url: Optional[str] = None
     scene: str = "political_authoritative"
+    quality_tier: str = Field("master", description="speed, deep, master")
+    include_source_note: bool = False
     commentary_angle: Literal["balanced", "livelihood", "industry", "constructive"] = "balanced"
     commentary_stance: Literal["neutral", "mild_critique", "constructive_appeal", "supportive"] = "neutral"
     target_audience: Literal["general", "office_workers", "families", "students", "industry_pros"] = "general"

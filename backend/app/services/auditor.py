@@ -3,6 +3,7 @@ import re
 import datetime
 from typing import Dict, Any, List, Tuple
 from .llm_client import LLMClient
+from .first_publish_advisor import evaluate_first_publish_advice
 from ..schemas import AuditResponse, ScoreDimension, ViolationItem, FixResponse
 from .title_utils import MAX_TITLE_LENGTH, constrain_titles
 
@@ -64,7 +65,12 @@ class ArticleAuditor:
         source_title: str = "",
         source_content: str = "",
         content_type: str = "article",
-        commentary_platform: str = "auto"
+        commentary_platform: str = "auto",
+        include_source_note: bool | None = None,
+        quality_tier: str = "master",
+        source_url: str = "",
+        similarity_res: Dict[str, Any] | None = None,
+        generated_images: List[Any] | None = None,
     ) -> AuditResponse:
         """
         双维度审查：
@@ -264,6 +270,26 @@ class ArticleAuditor:
             and data["political_risk_free"]
         )
 
+        resolved_source_note = has_source_note if include_source_note is None else (bool(include_source_note) or has_source_note)
+        advice = evaluate_first_publish_advice(
+            stage="post_audit",
+            scene=scene,
+            content_type=content_type,
+            source_url=source_url,
+            source_title=source_title,
+            source_content=source_content,
+            rewritten_content=content,
+            include_source_note=resolved_source_note,
+            quality_tier=quality_tier,
+            similarity_res=similarity_res,
+            audit_passed_gate=passed,
+            audit_total_score=total_score,
+            violation_count=len(all_violations),
+            quote_integrity=quote_integrity,
+            no_binary_opposition=bool(data.get("no_binary_opposition", True)),
+            generated_images=generated_images,
+        )
+
         return AuditResponse(
             success=True,
             total_score=total_score,
@@ -274,7 +300,8 @@ class ArticleAuditor:
             source_note_attached=has_source_note,
             dimensions=dimensions,
             diagnosis=data.get("diagnosis_list", []),
-            violations=all_violations
+            violations=all_violations,
+            first_publish_advice=advice,
         )
 
     @staticmethod
@@ -305,7 +332,10 @@ class ArticleAuditor:
         content_type: str = "article",
         commentary_angle: str = "balanced",
         commentary_stance: str = "neutral",
-        commentary_platform: str = "auto"
+        commentary_platform: str = "auto",
+        similarity_res: Dict[str, Any] | None = None,
+        quality_tier: str = "master",
+        source_url: str = "",
     ) -> FixResponse:
         """
         一键定向智能修复与自动提分至 90+ 分
@@ -409,7 +439,18 @@ class ArticleAuditor:
         except (json.JSONDecodeError, ValueError) as e:
             return FixResponse(success=False, title=title, content=content, error=f"修复模型未返回有效文章 JSON：{e}", logs=logs)
 
-        new_audit = await self.audit(new_title, new_content, scene, source_title, source_content, content_type)
+        new_audit = await self.audit(
+            new_title,
+            new_content,
+            scene,
+            source_title,
+            source_content,
+            content_type,
+            commentary_platform=commentary_platform,
+            quality_tier=quality_tier,
+            source_url=source_url,
+            similarity_res=similarity_res,
+        )
 
         logs.append({
             "timestamp": datetime.datetime.now().strftime("%H:%M:%S"),

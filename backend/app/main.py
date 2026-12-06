@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, StreamingResponse
 import json
-from typing import Callable, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from .config import load_config, save_config, AppConfig, STORAGE_DIR, IMAGES_DIR
 from .schemas import (
@@ -25,6 +25,7 @@ from .services.image_generator import AIImageSynthesizer
 from .services.auditor import ArticleAuditor
 from .services.hotspot import HotspotService
 from .services.similarity_checker import check_platform_similarity
+from .services.first_publish_advisor import evaluate_first_publish_advice
 from .services.official_watch import router as official_watch_router, service as official_watch_service
 
 app = FastAPI(title="智写头条 · AI文章转写与质检工作台", version="1.0.0")
@@ -168,11 +169,13 @@ async def parse_article(req: ParseRequest):
 
 @app.post("/api/check-similarity", response_model=SimilarityCheckResponse)
 async def check_similarity_before_rewrite(req: SimilarityCheckRequest):
-    """转写前检验头条平台及本地记录是否已有相似文章与首发时效性"""
+    """转写前检验头条平台、全网资讯及本地记录是否已有相似文章，并给出严格首发建议"""
     res = await check_platform_similarity(
         title=req.title,
         content=req.content,
         source_url=req.source_url or "",
+        scene=req.scene,
+        content_type=req.content_type,
     )
     return SimilarityCheckResponse(**res)
 
@@ -225,17 +228,23 @@ async def execute_rewrite_pipeline(req: RewriteRequest, on_log: Optional[Callabl
         )
 
         # 转写前平台相似文章 & 首发时效性校验（0 Token）
+        sim_res: Optional[Dict[str, Any]] = None
         try:
             sim_res = await check_platform_similarity(
                 title=req.source_title or req.title,
                 content=req.source_content or req.content,
+                source_url=req.source_url or "",
+                scene=req.scene,
+                content_type=req.content_type,
             )
-            sim_level = "warning" if sim_res["status"] == "stale" else ("info" if sim_res["status"] == "crowded" else "success")
+            sim_level = "warning" if sim_res["status"] in ("stale", "uncertain") else ("info" if sim_res["status"] == "crowded" else "success")
+            fp_adv = sim_res.get("first_publish_advice") or {}
+            fp_tail = f" | 首发初判：{fp_adv['label']}" if fp_adv.get("label") else ""
             add_log(
                 stage="scene",
                 level=sim_level,
                 title=f"[转写前预检] {sim_res['risk_label']}",
-                message=f"{sim_res['summary']} {sim_res['recommendation']}",
+                message=f"{sim_res['summary']} {sim_res['recommendation']}{fp_tail}",
             )
             if req.abort_on_duplicate and sim_res["status"] == "stale":
                 err_msg = f"已拦截转写：{sim_res['risk_label']} — {sim_res['summary']} {sim_res['recommendation']}"
@@ -298,7 +307,11 @@ async def execute_rewrite_pipeline(req: RewriteRequest, on_log: Optional[Callabl
             source_title=req.title,
             source_content=req.content,
             content_type=req.content_type,
-            commentary_platform=req.commentary_platform
+            commentary_platform=req.commentary_platform,
+            include_source_note=req.include_source_note,
+            quality_tier=req.quality_tier,
+            source_url=req.source_url or "",
+            similarity_res=sim_res,
         )
         final_audit = audit_res
 
@@ -338,7 +351,10 @@ async def execute_rewrite_pipeline(req: RewriteRequest, on_log: Optional[Callabl
                     content_type=req.content_type,
                     commentary_angle=req.commentary_angle,
                     commentary_stance=req.commentary_stance,
-                    commentary_platform=req.commentary_platform
+                    commentary_platform=req.commentary_platform,
+                    similarity_res=sim_res,
+                    quality_tier=req.quality_tier,
+                    source_url=req.source_url or "",
                 )
                 if fix_res.success:
                     content = fix_res.content
@@ -436,14 +452,36 @@ async def execute_rewrite_pipeline(req: RewriteRequest, on_log: Optional[Callabl
                 message="微头条按短动态交付，不自动配图。" if req.content_type == "micro_headline" else "用户未开启配图，文章将以清爽排版直接交付。"
             )
 
+        if final_audit.success:
+            final_audit.first_publish_advice = evaluate_first_publish_advice(
+                stage="post_audit",
+                scene=req.scene,
+                content_type=req.content_type,
+                source_url=req.source_url or "",
+                source_title=req.source_title or req.title,
+                source_content=req.source_content or req.content,
+                rewritten_content=content,
+                include_source_note=req.include_source_note,
+                quality_tier=req.quality_tier,
+                similarity_res=sim_res,
+                audit_passed_gate=final_audit.passed_gate,
+                audit_total_score=final_audit.total_score,
+                violation_count=len(final_audit.violations),
+                quote_integrity=final_audit.quote_integrity,
+                no_binary_opposition=final_audit.no_binary_opposition,
+                generated_images=generated_images,
+            )
+
         word_count = len(content.replace(" ", "").replace("\n", ""))
         read_time = max(1, word_count // 450)
+        fp_advice = final_audit.first_publish_advice
+        fp_summary = f"；首发判定：【{fp_advice.label}】" if fp_advice else ""
 
         add_log(
             stage="complete",
             level="success",
             title=f"{action_word}全链路执行完毕",
-            message=f"成文交付：字数 {word_count} 字，配图 {len(generated_images)} 张，质检得分 {final_audit.total_score} 分（{'门禁达成 ✅' if final_audit.passed_gate else '待优化 ⚠️'}）。"
+            message=f"成文交付：字数 {word_count} 字，配图 {len(generated_images)} 张，质检得分 {final_audit.total_score} 分（{'门禁达成 ✅' if final_audit.passed_gate else '待优化 ⚠️'}）{fp_summary}。"
         )
 
         return RewriteResponse(
@@ -509,19 +547,51 @@ async def rewrite_article_stream(req: RewriteRequest):
     return StreamingResponse(sse_event_stream(), media_type="text/event-stream")
 
 
-# 4. 双维度质检接口（读者 90 分门禁 + 平台合规）
+# 4. 双维度质检接口（读者 90 分门禁 + 平台合规 + 严格首发建议）
 @app.post("/api/audit", response_model=AuditResponse)
 async def audit_article(req: RewriteRequest):
     try:
-        res = await auditor.audit(
+        audit_task = auditor.audit(
             req.title,
             req.content,
             req.scene,
             source_title=req.source_title or "",
             source_content=req.source_content or "",
             content_type=req.content_type,
-            commentary_platform=req.commentary_platform
+            commentary_platform=req.commentary_platform,
+            include_source_note=req.include_source_note,
+            quality_tier=req.quality_tier,
+            source_url=req.source_url or "",
         )
+        sim_task = check_platform_similarity(
+            title=req.source_title or req.title,
+            content=req.source_content or req.content,
+            source_url=req.source_url or "",
+            scene=req.scene,
+            content_type=req.content_type,
+        )
+        res, sim_res = await asyncio.gather(audit_task, sim_task, return_exceptions=True)
+        if isinstance(res, Exception):
+            raise res
+        sim_dict = sim_res if isinstance(sim_res, dict) else None
+        if res.success:
+            res.first_publish_advice = evaluate_first_publish_advice(
+                stage="post_audit",
+                scene=req.scene,
+                content_type=req.content_type,
+                source_url=req.source_url or "",
+                source_title=req.source_title or req.title,
+                source_content=req.source_content or req.content,
+                rewritten_content=req.content,
+                include_source_note=req.include_source_note,
+                quality_tier=req.quality_tier,
+                similarity_res=sim_dict,
+                audit_passed_gate=res.passed_gate,
+                audit_total_score=res.total_score,
+                violation_count=len(res.violations),
+                quote_integrity=res.quote_integrity,
+                no_binary_opposition=res.no_binary_opposition,
+            )
         return res
     except Exception as e:
         return AuditResponse(
@@ -536,6 +606,19 @@ async def audit_article(req: RewriteRequest):
 @app.post("/api/fix", response_model=FixResponse)
 async def fix_and_boost_article(req: FixRequest):
     try:
+        try:
+            sim_res = await asyncio.wait_for(
+                check_platform_similarity(
+                    title=req.source_title or req.title,
+                    content=req.source_content or req.content,
+                    source_url=req.source_url or "",
+                    scene=req.scene,
+                    content_type=req.content_type,
+                ),
+                timeout=6.0,
+            )
+        except Exception:
+            sim_res = None
         res = await auditor.fix_and_boost(
             title=req.title,
             content=req.content,
@@ -548,7 +631,10 @@ async def fix_and_boost_article(req: FixRequest):
             violations=req.violations,
             diagnosis=req.diagnosis,
             source_title=req.source_title or "",
-            source_content=req.source_content or ""
+            source_content=req.source_content or "",
+            similarity_res=sim_res if isinstance(sim_res, dict) else None,
+            quality_tier=req.quality_tier,
+            source_url=req.source_url or "",
         )
         return res
     except Exception as e:
