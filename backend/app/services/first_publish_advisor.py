@@ -227,13 +227,13 @@ def evaluate_first_publish_advice(
 
     # 严格分级决策
     if hard_veto:
-        action_tips.insert(0, "发文操作建议：明确取消勾选「平台首发 / 全网首发」标签；若仍需发布，请走普通发文或先切「话题点评」重写差异化视角。")
+        action_tips.insert(0, "保号建议：发文时务必取消勾选「头条首发 / 声明原创」（直接勾选极易触发“不满足原创要求”扣5分信用分），仅按常规资讯/解读发布。")
         return FirstPublishAdvice(
             verdict="forbid_first_publish",
-            label="❌ 严格不建议勾选平台首发",
+            label="❌ 严禁勾选「头条首发」（易被判非原创扣5分）",
             allow_first_publish=False,
             risk_level="high",
-            headline="存在硬性首发冲突或二手同质风险，切勿申报平台首发。",
+            headline="不符合头条《首发激励计划》原创+首发双重要求，强行勾选首发大概率扣 5 分信用分。",
             reasons=reasons,
             action_tips=action_tips,
             source_overlap_ratio=overlap_ratio,
@@ -242,13 +242,13 @@ def evaluate_first_publish_advice(
 
     if search_uncertain:
         reasons.append(f"联网查重未能确认站内/全网先发记录（{sim_error[:60] if sim_error else '检索未就绪'}），无法排除已有先发报道。")
-        action_tips.insert(0, "发文操作建议：在未人工搜索确认「头条+全网均无同题先发」前，严禁盲目勾选平台首发。")
+        action_tips.insert(0, "保号建议：未核实全网唯一性且文章经 AI 生成，严禁盲目勾选「头条首发」（防扣 5 分信用分）。")
         return FirstPublishAdvice(
             verdict="unverified",
-            label="❓ 查重未闭环，严禁盲选首发",
+            label="❓ 查重未闭环 · 严禁勾选首发",
             allow_first_publish=False,
             risk_level="unknown",
-            headline="当前联网检索未确认全网唯一性，保守风控下不建议勾选平台首发。",
+            headline="当前联网检索未确认全网唯一性，且 AIGC 成文默认不满足「原创首发」，不建议勾选首发。",
             reasons=reasons,
             action_tips=action_tips,
             source_overlap_ratio=overlap_ratio,
@@ -257,36 +257,38 @@ def evaluate_first_publish_advice(
 
     if caution_needed or scene != "topic_commentary":
         if not reasons:
-            reasons.append("非独立原创评论文章或站内/全网已存在同题信息曝光，直接申报首发通过率较低。")
-        action_tips.insert(0, "发文操作建议：可正常发布争取信息流推荐，但建议不勾选「全网首发」；如需冲击站内首发，请先切「话题点评」给出独家判断角度。")
+            reasons.append("非独立原创文章或全网已存在同题信息曝光，直接勾选「头条首发」易被系统判定非原创扣分。")
+        action_tips.insert(0, "保号建议：不要勾选「头条首发 / 声明原创」，正常发文仍可享基础阅读分成；切勿因一时激励赌 5 分信用分。")
         return FirstPublishAdvice(
             verdict="caution_followup",
-            label="⚠️ 仅可常规发文跟进，慎选首发",
+            label="⚠️ 不建议勾选首发（仅作常规推荐发文）",
             allow_first_publish=False,
             risk_level="medium",
-            headline="适合作为信息流解读或同题补充发布，但不满足严格平台首发条件。",
+            headline="基于已有资讯转写整合或站内已有同题，不满足头条「原创首发」标准，建议取消勾选首发。",
             reasons=reasons,
             action_tips=action_tips,
             source_overlap_ratio=overlap_ratio,
             check_scope="头条站内 + 全网新闻 + 本地库 + 原文重合度" if stage == "post_audit" else "头条站内 + 全网新闻 + 本地库",
         )
 
-    # Strict green / amber-green: ONLY reachable for fresh, low-overlap topic_commentary articles passing all checks
-    reasons.append("头条站内暂未命中高相似稿件，本地无重复，且属于「话题点评」独立观点架构。")
+    # 即使满足低重合度 + 话题点评 + 0 撞车，仍属于 AI 辅助生成的公开热点再评论；直接勾选头条首发仍极易触发“不满足原创要求”扣 5 分！
+    reasons.append("头条站内与全网暂未命中高密同题，且属于「话题点评」架构（具备选题差异化窗口）。")
     if overlap_ratio is not None:
-        reasons.append(f"正文与输入背景 6-gram 字面重合率仅 {int(round(overlap_ratio * 100))}%（低于 18% 原创红线）。")
+        reasons.append(f"正文与输入背景 6-gram 字面重合率仅 {int(round(overlap_ratio * 100))}%（表面未洗稿）。")
     if stage == "post_audit" and audit_passed_gate:
-        reasons.append(f"已通过 90 分质量门禁（{audit_total_score} 分），无违禁词与群体对立风险。")
+        reasons.append(f"已通过 90 分可读性门禁（{audit_total_score} 分），无违禁词与群体对立风险。")
+    reasons.append("【头条原创红线预警】：纯 AI 生成/辅助成文与二手新闻点评汇编，在《首发激励计划》抽查中常被判定“内容不满足原创要求”，直接勾选「头条首发」极易扣 5 分信用分。")
 
-    action_tips.insert(0, "发文操作建议：仅可针对「本人独立观点与评论结构」争取站内首发，严禁在未经一手核实时将热点事件本身标为独家报道。")
+    action_tips.insert(0, "稳妥保号方案（强烈推荐）：不勾选「头条首发」与「声明原创」直接发文拿基础流量分成；勾选「AI 辅助创作」标识零扣分风险。")
+    action_tips.append("若确需冲击「头条首发」：请务必先人工大比例重写脱 AI 腔、加入本人实测/亲历故事或一手调研证据，并确认 72 小时内未发其他平台！")
     return FirstPublishAdvice(
-        verdict="allow_commentary_first",
-        label="🟡 可尝试「原创观点」站内首发（仍须人工终核）" if stage == "post_audit" else "🟢 观点首发窗口尚可（须独立成文并终核）",
-        allow_first_publish=True,
-        risk_level="low",
-        headline="符合「原创评论视角」站内抢发窗口，仍请确保核心事实已由一手官媒证实。",
+        verdict="manual_rewrite_required",
+        label="🛡️ 选题未撞车 · 须人工深度改写后才可申首发" if stage == "post_audit" else "🟡 选题窗口尚可 · 成文后勿直接申首发",
+        allow_first_publish=False,
+        risk_level="medium",
+        headline="该选题目前撞车度低，但 AI 生成直出稿件直接勾选「头条首发」仍高概率因“不满足原创”被扣 5 分信用分，须先人工深度原创化重写！",
         reasons=reasons,
         action_tips=action_tips,
         source_overlap_ratio=overlap_ratio,
-        check_scope="头条站内 + 全网新闻 + 本地库 + 原文6-gram重合度与质检门禁" if stage == "post_audit" else "头条站内 + 全网新闻 + 本地库",
+        check_scope="头条站内 + 全网新闻 + 本地库 + 原文6-gram重合度与原创红线校验" if stage == "post_audit" else "头条站内 + 全网新闻 + 本地库 + 原创红线校验",
     )

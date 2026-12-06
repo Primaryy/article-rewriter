@@ -573,7 +573,7 @@
               <span>·</span>
               <span id="imgStatus" class="font-medium">就绪</span>
               <span class="hidden sm:inline">·</span>
-              <span class="hidden sm:inline">发文建议勾选“AI辅助生成声明”</span>
+              <span class="hidden sm:inline">发文请勿直接勾选“头条首发”（AI辅助创作直发易扣5分），建议勾选“AI辅助声明”</span>
             </div>
           </div>
 
@@ -1785,6 +1785,10 @@
         return;
       }
       const themeMap = {
+        manual_rewrite_required: {
+          wrap: "border-teal-300 bg-teal-50/75 text-teal-950",
+          badge: "bg-teal-100 text-teal-800 border-teal-300",
+        },
         allow_commentary_first: {
           wrap: "border-emerald-300 bg-emerald-50/75 text-emerald-950",
           badge: "bg-emerald-100 text-emerald-800 border-emerald-300",

@@ -101,12 +101,13 @@ class PlatformMatchItem(BaseModel):
 
 class FirstPublishAdvice(BaseModel):
     verdict: Literal[
-        "allow_commentary_first",
+        "manual_rewrite_required",
         "caution_followup",
         "forbid_first_publish",
         "unverified",
+        "allow_commentary_first",
     ] = "forbid_first_publish"
-    label: str = "❌ 不建议勾选平台首发"
+    label: str = "❌ 严禁勾选「头条首发」（易扣5分信用分）"
     allow_first_publish: bool = False
     risk_level: Literal["low", "medium", "high", "unknown"] = "high"
     headline: str = ""

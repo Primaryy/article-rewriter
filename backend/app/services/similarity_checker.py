@@ -390,8 +390,8 @@ async def check_platform_similarity(
             recommendation = "已有同类报道存在，建议避开原题叙述，使用「话题点评」或细分民生角度产出差异化解读。"
     else:
         status = "fresh"
-        risk_label = "🟢 站内暂未撞车（仍需核实信源）"
-        recommendation = "头条与全网暂未命中高密同题稿件；若为二手公开素材转写仍不建议声明一手资讯首发，仅独立「话题点评」可评估抢发。"
+        risk_label = "🟢 站内暂未撞车（仍禁止AI直发申首发）"
+        recommendation = "头条与全网暂未命中高密同题稿件；但 AI 辅助生成或二手资讯改写直接勾选「头条首发」仍极易触发“不满足原创要求”扣 5 分信用分，建议常规发文不选首发，或人工深度原创重写后再考虑。"
 
     search_error = toutiao_err if toutiao_err else ("" if not ext_err or raw_items else ext_err)
     if both_failed_unverified:
