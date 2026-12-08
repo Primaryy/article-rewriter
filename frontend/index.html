@@ -1308,6 +1308,7 @@
           });
           showToast("已导入官网草稿，可重新配图或精修质检");
         } else {
+          publishWorkbenchSnapshot();
           showToast("已导入官媒原文，点击左侧开始生成即可");
         }
 
@@ -1326,6 +1327,7 @@
               document.getElementById("parsedSnippet").innerText = currentParsedData.content.slice(0, 140) + (currentParsedData.content.length > 140 ? "..." : "");
               document.getElementById("parsedMeta").innerText = `${fullItem.source_name || "官方"} · ${currentParsedData.content.length}字`;
             }
+            publishWorkbenchSnapshot();
           })
           .catch(() => {});
       } catch (e) {
@@ -3422,6 +3424,7 @@
           markProgressComplete(`已恢复草稿 · 字数 ${rw.wordCount || rw.content.length}`);
           updateInsertImagesButtonState();
         }
+        publishWorkbenchSnapshot();
       } catch (e) {}
     }
 

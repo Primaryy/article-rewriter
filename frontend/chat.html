@@ -332,7 +332,7 @@
     <div class="px-4 py-1.5 border-b border-[var(--border)] bg-[var(--card)]/60 flex flex-wrap items-center justify-between gap-2 text-[11px] shrink-0">
       <div class="flex items-center gap-2 min-w-0 flex-1">
         <label class="flex items-center gap-1.5 cursor-pointer shrink-0 font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
-          <input type="checkbox" id="attachWorkbenchCtx" checked onchange="syncWorkbenchPillUi()" class="accent-[var(--primary)] cursor-pointer">
+          <input type="checkbox" id="attachWorkbenchCtx" checked onchange="syncWorkbenchPillUi(true)" class="accent-[var(--primary)] cursor-pointer">
           <span>关联工作台素材</span>
         </label>
         <span id="workbenchContextPill" class="px-2.5 py-0.5 rounded-full bg-[var(--content)] border border-[var(--border)] text-[11px] text-[var(--muted-foreground)] truncate max-w-[380px]">
@@ -398,10 +398,10 @@
               </label>
 
               <!-- 工作台上下文快捷切换胶囊 -->
-              <button id="workbenchPillBtn" type="button" onclick="toggleWorkbenchAttachment()"
-                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:border-[var(--primary)] cursor-pointer">
-                <span id="wbPillDot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
-                <span>工作台素材</span>
+              <button id="workbenchPillBtn" type="button" onclick="toggleWorkbenchAttachment()" title="切换是否在对话中自动带上工作台当前文章/草稿作为上下文"
+                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[var(--primary)]/40 bg-[var(--primary-soft)]/50 text-[var(--primary)] font-medium cursor-pointer">
+                <span id="wbPillDot" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                <span id="wbPillText">工作台素材 · 暂无</span>
               </button>
             </div>
 
@@ -586,24 +586,47 @@
       const cb = document.getElementById("attachWorkbenchCtx");
       if (!cb) return;
       cb.checked = !cb.checked;
-      syncWorkbenchPillUi();
+      syncWorkbenchPillUi(true);
     }
 
-    function syncWorkbenchPillUi() {
+    function syncWorkbenchPillUi(fromUser = false) {
       const cb = document.getElementById("attachWorkbenchCtx");
       const btn = document.getElementById("workbenchPillBtn");
       const dot = document.getElementById("wbPillDot");
-      const hasMat = Boolean(workbenchSnapshot?.rewritten_title || workbenchSnapshot?.title || workbenchSnapshot?.content);
+      const txt = document.getElementById("wbPillText");
+      const topPill = document.getElementById("workbenchContextPill");
+      const title = workbenchSnapshot?.rewritten_title || workbenchSnapshot?.title || "";
+      const hasMat = Boolean(title || workbenchSnapshot?.content);
       const checked = Boolean(cb?.checked);
+
       if (btn) {
-        btn.className = (checked && hasMat)
-          ? "inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary)] font-semibold cursor-pointer"
-          : "inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:border-[var(--primary)] cursor-pointer";
+        if (checked && hasMat) {
+          btn.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[var(--primary)]/45 bg-[var(--primary-soft)] text-[var(--primary)] font-semibold cursor-pointer";
+        } else if (checked) {
+          btn.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[var(--primary)]/35 bg-[var(--primary-soft)]/45 text-[var(--primary)] font-medium cursor-pointer";
+        } else {
+          btn.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:border-[var(--primary)] cursor-pointer";
+        }
       }
       if (dot) {
-        dot.className = (checked && hasMat)
-          ? "w-1.5 h-1.5 rounded-full bg-emerald-500"
-          : (hasMat ? "w-1.5 h-1.5 rounded-full bg-amber-400" : "w-1.5 h-1.5 rounded-full bg-slate-400");
+        dot.className = !checked
+          ? "w-1.5 h-1.5 rounded-full bg-slate-400"
+          : (hasMat ? "w-1.5 h-1.5 rounded-full bg-emerald-500" : "w-1.5 h-1.5 rounded-full bg-amber-400");
+      }
+      if (txt) {
+        txt.innerText = !checked ? "工作台素材 · 已关" : (hasMat ? "工作台素材 · 已同步" : "工作台素材 · 暂无");
+      }
+      if (topPill) {
+        topPill.style.opacity = checked ? "1" : "0.55";
+      }
+      if (fromUser) {
+        if (!checked) {
+          showToast("已关闭：对话暂不附带工作台素材");
+        } else if (hasMat) {
+          showToast(`✅ 已开启：将附带工作台《${title.slice(0, 18)}${title.length > 18 ? "..." : ""}》`);
+        } else {
+          showToast("已开启关联，但工作台当前暂未加载文章（回工作台抓取/粘贴后自动同步）");
+        }
       }
     }
 
