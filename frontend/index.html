@@ -146,10 +146,11 @@
         <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-teal-500 to-teal-700 text-white shadow-sm flex items-center justify-center font-extrabold text-sm">头</div>
         <span class="text-sm font-bold tracking-tight whitespace-nowrap">智写头条</span>
       </div>
-      <!-- 统一页面切换：创作工作台 / 官网文章转写 -->
+      <!-- 统一页面切换：创作工作台 / 官网文章转写 / AI 对话 -->
       <nav class="inline-flex p-0.5 rounded-lg bg-[var(--content)] border border-[var(--border)] text-xs gap-0.5 shrink-0">
         <a href="/" class="seg-active px-3 py-1 rounded-md whitespace-nowrap">创作工作台</a>
         <a href="/official-watch" class="seg-idle px-3 py-1 rounded-md whitespace-nowrap">官网文章转写</a>
+        <a href="/chat" target="_blank" rel="noopener" onclick="publishWorkbenchSnapshot()" class="seg-idle px-3 py-1 rounded-md whitespace-nowrap">AI 对话</a>
       </nav>
     </div>
 
@@ -861,8 +862,16 @@
     </div>
   </div>
 
+  <!-- 底部悬浮 AI 对话找料入口（点击新开对话页） -->
+  <button id="floatingAiChatBtn" type="button" onclick="openAiChatPage()" title="打开 AI 对话找料与工作台联动页面"
+    class="btn-primary fixed bottom-5 right-5 z-30 h-11 px-4 rounded-full shadow-xl flex items-center gap-2 text-xs font-bold cursor-pointer whitespace-nowrap">
+    <span>💬</span>
+    <span>AI 对话找料</span>
+    <span class="opacity-80 text-[11px]">↗</span>
+  </button>
+
   <!-- 全局 Toast -->
-  <div id="toast" style="position:fixed;bottom:22px;right:22px;z-index:9999;background:rgba(15,38,34,0.94);color:#ffffff;padding:9px 15px;border-radius:10px;font-size:12px;display:flex;align-items:center;gap:8px;opacity:0;transform:translateY(64px);transition:all 0.22s ease;pointer-events:none;box-shadow:0 12px 24px -6px rgba(15,118,110,0.25);">
+  <div id="toast" style="position:fixed;bottom:74px;right:22px;z-index:9999;background:rgba(15,38,34,0.94);color:#ffffff;padding:9px 15px;border-radius:10px;font-size:12px;display:flex;align-items:center;gap:8px;opacity:0;transform:translateY(64px);transition:all 0.22s ease;pointer-events:none;box-shadow:0 12px 24px -6px rgba(15,118,110,0.25);">
     <span id="toastMsg">提示</span>
   </div>
 
@@ -1769,6 +1778,7 @@
           if (preserveCommentary) switchScene("topic_commentary");
           resetProgressBar("素材已就绪", "完成平台查重后可直接点击左侧开始生成");
           checkPlatformSimilarity(data.source_url || url);
+          publishWorkbenchSnapshot();
           showToast(isOfficial ? `已载入官方稿件【${detectedSource}】` : "文章抓取成功");
           return true;
         } else {
@@ -1801,6 +1811,7 @@
       switchScene("topic_commentary");
       resetProgressBar("点评依据已就绪", "正在核验平台同题情况...");
       checkPlatformSimilarity();
+      publishWorkbenchSnapshot();
     }
 
     function handleManualParse() {
@@ -1835,6 +1846,7 @@
       updateDetectionBadge(Boolean(foundKw), foundKw || "大众媒体", "", false);
       resetProgressBar("手动素材已导入", "正在核验平台同题情况...");
       checkPlatformSimilarity();
+      publishWorkbenchSnapshot();
       showToast("手动正文导入成功");
     }
 
@@ -2059,6 +2071,7 @@
       }
 
       updateInsertImagesButtonState();
+      publishWorkbenchSnapshot();
       syncWatchItemBack({ images: data.images || [] });
     }
 
@@ -3315,10 +3328,100 @@
       document.getElementById("clearSearchBtn")?.classList.add("hidden");
     }
 
+    const wbChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("zhixie_workbench_channel") : null;
+    let lastHandledChatHandoffTs = 0;
+
+    function publishWorkbenchSnapshot() {
+      const payload = {
+        title: currentParsedData?.title || "",
+        content: (currentParsedData?.content || "").slice(0, 3200),
+        source_url: getActiveSourceUrl(),
+        rewritten_title: currentRewrittenData?.selectedTitle || "",
+        rewritten_content: (currentRewrittenData?.content || "").slice(0, 3200),
+        scene: getSelectedScene(),
+        ts: Date.now()
+      };
+      try {
+        localStorage.setItem("zhixie_workbench_snapshot", JSON.stringify(payload));
+      } catch (e) {}
+      if (wbChannel) wbChannel.postMessage({ type: "workbench_snapshot", payload });
+    }
+
+    function openAiChatPage() {
+      publishWorkbenchSnapshot();
+      window.open("/chat?from=workbench", "zhixie_chat");
+    }
+
+    async function executeChatImportUrl(url, autoRewrite = false) {
+      if (!url) return;
+      const urlInput = document.getElementById("articleUrl");
+      if (urlInput) urlInput.value = url;
+      switchInputMode("url");
+      showToast("📩 来自 AI 对话助手：正在自动抓取链接...");
+      const ok = await handleParse(false, false);
+      if (ok && autoRewrite) await handleStartTransform();
+    }
+
+    function executeChatImportText(title, content) {
+      if (!content) return;
+      switchInputMode("text");
+      const titleInput = document.getElementById("manualTitle");
+      const contentInput = document.getElementById("manualContent");
+      if (titleInput) titleInput.value = title || "AI 对话梳理素材";
+      if (contentInput) contentInput.value = content;
+      applyTopicMaterial(title || "AI 对话梳理素材", content, "AI 对话联动素材", "已从 AI 对话页直接导入");
+      showToast("📩 已从 AI 对话助手导入正文素材");
+    }
+
+    function handleIncomingChatHandoff(msg) {
+      if (!msg || typeof msg !== "object") return;
+      const ts = Number(msg.ts || 0);
+      if (ts && ts <= lastHandledChatHandoffTs) return;
+      if (ts) lastHandledChatHandoffTs = ts;
+      if (msg.type === "workbench_import_url" && msg.url) {
+        executeChatImportUrl(msg.url, Boolean(msg.auto_rewrite));
+      } else if (msg.type === "workbench_import_text" && msg.content) {
+        executeChatImportText(msg.title, msg.content);
+      }
+    }
+
+    if (wbChannel) {
+      wbChannel.onmessage = (evt) => {
+        const msg = evt?.data;
+        if (!msg || typeof msg !== "object") return;
+        if (msg.type === "ping_workbench") {
+          wbChannel.postMessage({ type: "workbench_pong" });
+          publishWorkbenchSnapshot();
+          return;
+        }
+        handleIncomingChatHandoff(msg);
+      };
+    }
+
+    window.addEventListener("storage", (e) => {
+      if (e.key === "zhixie_pending_handoff" && e.newValue) {
+        try { handleIncomingChatHandoff(JSON.parse(e.newValue)); } catch (err) {}
+      }
+    });
+
     window.addEventListener("DOMContentLoaded", async () => {
+      window.name = "zhixie_workbench";
       renderProgressBar();
       await loadConfiguration();
       await loadWatchItemHandoff();
+
+      const qp = new URLSearchParams(window.location.search);
+      const importUrl = qp.get("import_url");
+      const autoRewrite = qp.get("auto_rewrite") === "1";
+      const hasHandoff = qp.get("handoff") === "1";
+      if (importUrl) {
+        setTimeout(() => executeChatImportUrl(importUrl, autoRewrite), 250);
+      } else if (hasHandoff) {
+        try {
+          const raw = localStorage.getItem("zhixie_pending_handoff");
+          if (raw) handleIncomingChatHandoff(JSON.parse(raw));
+        } catch (err) {}
+      }
 
       const searchInput = document.getElementById("hotspotSearchInput");
       if (searchInput) {

@@ -278,7 +278,7 @@ class ArticleScraper:
     async def _extract_toutiao_article(self, url: str) -> Tuple[str, str, str]:
         """Fetch Toutiao article JSON via mobile info endpoint (avoids JS-only PC shell and overseas proxy)."""
         path = urlparse(url).path or ""
-        m = re.search(r"/(?:article|i|a)/?(\d{10,25})", path)
+        m = re.search(r"/(?:article|group|i|a)/?(\d{10,25})", path)
         if not m:
             return "", "", ""
         gid = m.group(1)

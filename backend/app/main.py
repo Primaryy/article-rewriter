@@ -17,13 +17,17 @@ from .schemas import (
     AuditResponse, FixRequest, FixResponse,
     InsertImagesRequest, InsertImagesResponse,
     HotspotItem, HotspotListResponse, HotspotConfig, PushLogItem,
-    ExecutionLogItem, SimilarityCheckRequest, SimilarityCheckResponse
+    ExecutionLogItem, SimilarityCheckRequest, SimilarityCheckResponse,
+    ChatLinkItem, ChatSessionSummary, ChatSessionDetail,
+    CreateChatSessionRequest, UpdateChatSessionRequest,
+    ChatSendRequest, ChatSearchLinksRequest, ChatSendResponse,
 )
 from .services.scraper import ArticleScraper
 from .services.rewriter import ArticleRewriter
 from .services.image_generator import AIImageSynthesizer
 from .services.auditor import ArticleAuditor
 from .services.hotspot import HotspotService
+from .services.chat_service import AIChatService
 from .services.similarity_checker import check_platform_similarity
 from .services.first_publish_advisor import evaluate_first_publish_advice
 from .services.official_watch import router as official_watch_router, service as official_watch_service
@@ -45,6 +49,7 @@ rewriter = ArticleRewriter()
 image_synth = AIImageSynthesizer()
 auditor = ArticleAuditor()
 hotspot_svc = HotspotService()
+chat_svc = AIChatService()
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent.parent / "frontend"
 FRONTEND_DIR.mkdir(parents=True, exist_ok=True)
@@ -769,6 +774,64 @@ async def get_push_logs():
     return hotspot_svc.get_push_logs()
 
 
+# 7. AI 对话找料与工作台联动接口
+@app.get("/api/chat/sessions", response_model=List[ChatSessionSummary])
+async def list_chat_sessions():
+    return await chat_svc.list_sessions()
+
+
+@app.post("/api/chat/sessions", response_model=ChatSessionDetail)
+async def create_chat_session(req: CreateChatSessionRequest):
+    return await chat_svc.create_session(title=req.title, persona=req.persona)
+
+
+@app.get("/api/chat/sessions/{session_id}", response_model=ChatSessionDetail)
+async def get_chat_session(session_id: str):
+    sess = await chat_svc.get_session(session_id)
+    if not sess:
+        raise HTTPException(status_code=404, detail="对话会话不存在")
+    return sess
+
+
+@app.patch("/api/chat/sessions/{session_id}", response_model=ChatSessionSummary)
+async def update_chat_session(session_id: str, req: UpdateChatSessionRequest):
+    updated = await chat_svc.update_session(
+        session_id=session_id,
+        title=req.title,
+        persona=req.persona,
+        pinned=req.pinned,
+    )
+    if not updated:
+        raise HTTPException(status_code=404, detail="对话会话不存在")
+    return updated
+
+
+@app.post("/api/chat/sessions/{session_id}/clear", response_model=ChatSessionDetail)
+async def clear_chat_session(session_id: str):
+    cleared = await chat_svc.clear_session_messages(session_id)
+    if not cleared:
+        raise HTTPException(status_code=404, detail="对话会话不存在")
+    return cleared
+
+
+@app.delete("/api/chat/sessions/{session_id}")
+async def delete_chat_session(session_id: str):
+    ok = await chat_svc.delete_session(session_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="对话会话不存在")
+    return {"success": True}
+
+
+@app.post("/api/chat/sessions/{session_id}/messages", response_model=ChatSendResponse)
+async def send_chat_message(session_id: str, req: ChatSendRequest):
+    return await chat_svc.send_message(session_id, req)
+
+
+@app.post("/api/chat/search-links", response_model=List[ChatLinkItem])
+async def search_chat_links(req: ChatSearchLinksRequest):
+    return await chat_svc.search_candidate_links(req.query, limit=req.limit)
+
+
 # 静态资源挂载
 app.mount("/storage/images", StaticFiles(directory=str(IMAGES_DIR)), name="images")
 
@@ -784,6 +847,14 @@ async def serve_favicon():
 @app.get("/official-watch")
 async def official_watch_page():
     page = FRONTEND_DIR / "official_watch.html"
+    if page.exists():
+        return FileResponse(page, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
+    raise HTTPException(status_code=404, detail="页面不存在")
+
+
+@app.get("/chat")
+async def ai_chat_page():
+    page = FRONTEND_DIR / "chat.html"
     if page.exists():
         return FileResponse(page, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
     raise HTTPException(status_code=404, detail="页面不存在")

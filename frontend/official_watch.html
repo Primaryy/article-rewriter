@@ -172,6 +172,7 @@
       <nav class="inline-flex p-0.5 rounded-lg bg-[var(--content)] border border-[var(--border)] text-xs gap-0.5 shrink-0">
         <a href="/" class="seg-idle px-3 py-1 rounded-md whitespace-nowrap">创作工作台</a>
         <a href="/official-watch" class="seg-active px-3 py-1 rounded-md whitespace-nowrap">官网文章转写</a>
+        <a href="/chat" target="_blank" rel="noopener" class="seg-idle px-3 py-1 rounded-md whitespace-nowrap">AI 对话</a>
       </nav>
     </div>
 
@@ -1470,5 +1471,13 @@
 
     loadData().then(scheduleNextPoll);
   </script>
+
+  <!-- 底部悬浮 AI 对话找料入口 -->
+  <a href="/chat" target="_blank" rel="noopener" title="打开 AI 对话找料与工作台联动页面"
+    class="btn-primary fixed bottom-5 right-5 z-30 h-11 px-4 rounded-full shadow-xl flex items-center gap-2 text-xs font-bold cursor-pointer whitespace-nowrap">
+    <span>💬</span>
+    <span>AI 对话找料</span>
+    <span class="opacity-80 text-[11px]">↗</span>
+  </a>
 </body>
 </html>

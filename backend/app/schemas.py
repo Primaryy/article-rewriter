@@ -308,3 +308,77 @@ class PushLogItem(BaseModel):
     summary: str
     top_titles: List[str] = []
 
+
+class ChatLinkItem(BaseModel):
+    title: str
+    url: str
+    source: str = ""
+    published_at: str = ""
+    snippet: str = ""
+    is_official: bool = False
+
+
+class ChatMessage(BaseModel):
+    id: str
+    role: Literal["user", "assistant"]
+    content: str
+    created_at: str
+    links: List[ChatLinkItem] = []
+    search_query: str = ""
+
+
+class ChatSessionSummary(BaseModel):
+    id: str
+    title: str = "新对话"
+    persona: Literal["yunbian_hardtech", "general"] = "yunbian_hardtech"
+    pinned: bool = False
+    created_at: str = ""
+    updated_at: str = ""
+    message_count: int = 0
+    last_message_preview: str = ""
+
+
+class ChatSessionDetail(ChatSessionSummary):
+    messages: List[ChatMessage] = []
+
+
+class CreateChatSessionRequest(BaseModel):
+    title: Optional[str] = None
+    persona: Literal["yunbian_hardtech", "general"] = "yunbian_hardtech"
+
+
+class UpdateChatSessionRequest(BaseModel):
+    title: Optional[str] = None
+    persona: Optional[Literal["yunbian_hardtech", "general"]] = None
+    pinned: Optional[bool] = None
+
+
+class ChatWorkbenchContext(BaseModel):
+    title: str = ""
+    content: str = ""
+    source_url: str = ""
+    rewritten_title: str = ""
+    rewritten_content: str = ""
+    scene: str = ""
+    is_official: bool = False
+
+
+class ChatSendRequest(BaseModel):
+    message: str
+    enable_web_search: Optional[bool] = None
+    search_query: Optional[str] = None
+    workbench_context: Optional[ChatWorkbenchContext] = None
+
+
+class ChatSearchLinksRequest(BaseModel):
+    query: str
+    limit: int = Field(8, ge=1, le=20)
+
+
+class ChatSendResponse(BaseModel):
+    success: bool
+    session: Optional[ChatSessionDetail] = None
+    reply_message: Optional[ChatMessage] = None
+    searched_links: List[ChatLinkItem] = []
+    error: Optional[str] = None
+

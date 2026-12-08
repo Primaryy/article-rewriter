@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI 对话找料助手 · 智写头条</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2314b8a6'/%3E%3Cstop offset='100%25' stop-color='%230f766e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='50%25' y='54%25' font-family='system-ui,-apple-system,sans-serif' font-weight='800' font-size='34' fill='%23ffffff' text-anchor='middle' dominant-baseline='middle'%3E头%3C/text%3E%3C/svg%3E">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #f5f9f7;
+      --foreground: #1e2d2b;
+      --muted-foreground: #627571;
+      --card: #ffffff;
+      --content: #edf5f3;
+      --border: #d8e6e2;
+      --primary: #0f766e;
+      --primary-hover: #115e59;
+      --primary-soft: #e6f5f2;
+      --primary-foreground: #ffffff;
+      --accent: #b45309;
+      --accent-soft: #fef3c7;
+      --success: #059669;
+      --warning: #d97706;
+      --danger: #dc2626;
+      color-scheme: light;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0c1716;
+        --foreground: #e6f1ef;
+        --muted-foreground: #8fa6a1;
+        --card: #122220;
+        --content: #182c2a;
+        --border: #25403c;
+        --primary: #14b8a6;
+        --primary-hover: #2dd4bf;
+        --primary-soft: rgba(20, 184, 166, 0.16);
+        --primary-foreground: #07221f;
+        --accent: #f59e0b;
+        --accent-soft: rgba(245, 158, 11, 0.15);
+        --success: #34d399;
+        --warning: #fbbf24;
+        --danger: #f87171;
+        color-scheme: dark;
+      }
+    }
+    body {
+      font-family: Inter, "PingFang SC", "Segoe UI", "Microsoft YaHei", sans-serif;
+      background: linear-gradient(160deg, #f6faf8 0%, #eff6f4 55%, #f7f9f7 100%);
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background: linear-gradient(160deg, #0b1615 0%, #0f1e1c 55%, #122422 100%); }
+    }
+    button, a, select, input, textarea {
+      transition: background-color .14s ease, border-color .14s ease, color .14s ease, box-shadow .14s ease, opacity .14s ease;
+    }
+    input:focus, textarea:focus, select:focus {
+      border-color: var(--primary) !important;
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+      outline: none;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%);
+      color: var(--primary-foreground);
+      border: 1px solid transparent;
+      box-shadow: 0 3px 10px -2px rgba(15, 118, 110, 0.28);
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
+      box-shadow: 0 5px 14px -2px rgba(15, 118, 110, 0.38);
+    }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-secondary {
+      background: var(--card);
+      color: var(--foreground);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+    .seg-active {
+      background: var(--card);
+      color: var(--primary);
+      font-weight: 700;
+      box-shadow: 0 1px 2px rgba(15, 118, 110, 0.10);
+    }
+    .seg-idle { color: var(--muted-foreground); font-weight: 500; }
+    .seg-idle:hover { color: var(--foreground); }
+    .chat-prose h2, .chat-prose h3 { font-weight: 700; margin: 0.6rem 0 0.3rem; }
+    .chat-prose h2 { font-size: 1rem; }
+    .chat-prose h3 { font-size: 0.92rem; }
+    .chat-prose ul, .chat-prose ol { padding-left: 1.25rem; margin: 0.35rem 0; }
+    .chat-prose ul { list-style-type: disc; }
+    .chat-prose ol { list-style-type: decimal; }
+    .chat-prose p { margin: 0.35rem 0; line-height: 1.72; }
+    .chat-prose a { color: var(--primary); text-decoration: underline; word-break: break-all; }
+    .chat-prose code { background: var(--content); padding: 0.1rem 0.3rem; border-radius: 0.25rem; font-size: 0.85em; }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(15, 118, 110, 0.20); border-radius: 9999px; }
+  </style>
+</head>
+<body class="text-[var(--foreground)] antialiased h-screen overflow-hidden flex flex-col">
+
+  <!-- 顶部导航栏 -->
+  <header class="h-[52px] border-b border-[var(--border)] bg-[var(--card)]/90 backdrop-blur-md px-4 flex items-center justify-between gap-3 shrink-0 z-30">
+    <div class="flex items-center gap-3 min-w-0">
+      <button type="button" onclick="toggleSessionSidebar()" class="lg:hidden btn-secondary h-8 w-8 rounded-lg flex items-center justify-center text-xs cursor-pointer" title="会话列表">☰</button>
+      <div class="flex items-center gap-2 shrink-0">
+        <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-teal-500 to-teal-700 text-white shadow-sm flex items-center justify-center font-extrabold text-sm">头</div>
+        <span class="text-sm font-bold tracking-tight whitespace-nowrap">智写头条</span>
+      </div>
+      <nav class="inline-flex p-0.5 rounded-lg bg-[var(--content)] border border-[var(--border)] text-xs gap-0.5 shrink-0">
+        <a href="/" class="seg-idle px-3 py-1 rounded-md whitespace-nowrap">创作工作台</a>
+        <a href="/official-watch" class="seg-idle px-3 py-1 rounded-md whitespace-nowrap">官网文章转写</a>
+        <a href="/chat" class="seg-active px-3 py-1 rounded-md whitespace-nowrap">AI 对话找料</a>
+      </nav>
+    </div>
+
+    <div class="flex items-center gap-2 shrink-0 text-xs">
+      <select id="sessionPersonaSelect" onchange="changeCurrentSessionPersona(this.value)" class="h-8 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium cursor-pointer">
+        <option value="yunbian_hardtech">🛰️ 云边拾字 · 硬核科技基建</option>
+        <option value="general">📄 通用编辑助手</option>
+      </select>
+      <button type="button" onclick="focusOrOpenWorkbench()" class="btn-secondary h-8 px-3 rounded-lg font-medium flex items-center gap-1 cursor-pointer whitespace-nowrap">
+        <span>返回工作台</span>
+        <span>↗</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="flex-1 min-h-0 flex overflow-hidden w-full">
+
+    <!-- 左侧：会话列表栏 -->
+    <aside id="sessionSidebar" class="w-[272px] shrink-0 border-r border-[var(--border)] bg-[var(--card)]/90 flex flex-col min-h-0">
+      <div class="p-3 border-b border-[var(--border)] space-y-2 shrink-0">
+        <button type="button" onclick="createNewSession()" class="btn-primary w-full h-9 rounded-xl font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer">
+          <span>＋</span>
+          <span>新建对话</span>
+        </button>
+        <input id="sessionSearchInput" type="search" oninput="renderSessionList()" placeholder="搜索会话标题或内容..." class="w-full h-8 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs" />
+      </div>
+      <div id="sessionListContainer" class="flex-1 min-h-0 overflow-y-auto p-2 space-y-1 text-xs">
+        <div class="py-10 text-center text-[var(--muted-foreground)]">加载会话中...</div>
+      </div>
+    </aside>
+
+    <!-- 右侧：主对话区 -->
+    <section class="flex-1 min-w-0 flex flex-col overflow-hidden">
+
+      <!-- 顶部工作台联动条 + 当前会话操作 -->
+      <div class="px-4 py-2 border-b border-[var(--border)] bg-[var(--card)]/75 backdrop-blur-sm flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+        <div class="flex items-center gap-2 min-w-0 flex-1">
+          <label class="flex items-center gap-1.5 cursor-pointer shrink-0 font-medium">
+            <input type="checkbox" id="attachWorkbenchCtx" checked class="accent-[var(--primary)] cursor-pointer">
+            <span>关联工作台素材</span>
+          </label>
+          <span id="workbenchContextPill" class="px-2.5 py-0.5 rounded-full bg-[var(--content)] border border-[var(--border)] text-[11px] text-[var(--muted-foreground)] truncate max-w-[380px]">
+            暂无工作台加载素材
+          </span>
+          <button id="wbSearchRelatedBtn" type="button" onclick="searchRelatedToWorkbench()" class="hidden btn-secondary h-6 px-2 rounded text-[11px] font-medium cursor-pointer shrink-0">
+            🔍 搜同题链接
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" onclick="renameActiveSession()" class="btn-secondary h-7 px-2.5 rounded-lg text-[11px] cursor-pointer">改名</button>
+          <button type="button" onclick="clearActiveSession()" class="btn-secondary h-7 px-2.5 rounded-lg text-[11px] cursor-pointer">清空消息</button>
+        </div>
+      </div>
+
+      <!-- 对话消息流 -->
+      <div id="chatMessages" class="flex-1 min-h-0 overflow-y-auto px-4 md:px-8 py-5 space-y-5">
+        <div class="max-w-3xl mx-auto py-10 text-center space-y-4">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] text-xs font-semibold">
+            💬 智写头条 AI 找料与写作搭档
+          </div>
+          <h1 class="text-lg font-bold tracking-tight">搜最新报道链接、拆解技术尺度、一键推送工作台抓取</h1>
+          <p class="text-xs text-[var(--muted-foreground)] max-w-xl mx-auto leading-relaxed">
+            开启「联网搜文章链接」后，AI 会检索头条资讯、必应全网与本地光明网/IT之家/官媒池的真实网址；每条搜到的链接下方均可直接点击<strong>「🚀 直接抓取到工作台」</strong>。
+          </p>
+        </div>
+      </div>
+
+      <!-- 底部输入区 -->
+      <div class="border-t border-[var(--border)] bg-[var(--card)]/90 backdrop-blur-sm px-4 md:px-8 py-3 shrink-0">
+        <div class="max-w-3xl mx-auto space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div class="flex flex-wrap items-center gap-3">
+              <label class="flex items-center gap-1.5 cursor-pointer font-medium text-[var(--foreground)]">
+                <input type="checkbox" id="enableWebSearchToggle" checked class="accent-[var(--primary)] cursor-pointer">
+                <span>🌐 联网搜可抓取文章链接（防幻觉核验）</span>
+              </label>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" onclick="runQuickLinkSearch()" id="quickSearchBtn" class="btn-secondary h-6 px-2.5 rounded text-[11px] font-semibold cursor-pointer" title="直接按输入框关键词搜文章链接（0大模型Token）">
+                🔍 仅搜链接（0 Token）
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-end gap-2">
+            <textarea id="chatInput" rows="2" onkeydown="handleInputKeydown(event)" placeholder="例如：帮我搜几篇今天商业航天或可回收火箭最新报道链接 / 把工作台文章第二段改成通俗类比...（Enter 发送，Shift+Enter 换行）" class="flex-1 min-w-0 p-2.5 rounded-xl border border-[var(--border)] bg-[var(--content)] text-xs leading-relaxed resize-none max-h-36"></textarea>
+            <button id="sendBtn" type="button" onclick="handleSendChat()" class="btn-primary h-10 px-4 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0">
+              <span id="sendBtnText">发送</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 预读文章正文抽屉 -->
+  <div id="previewModal" onclick="if(event.target===this) closePreviewModal()" class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl w-full max-w-2xl max-h-[82vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between gap-2 shrink-0">
+        <div class="min-w-0">
+          <div id="previewModalTitle" class="text-sm font-bold truncate">文章正文预读</div>
+          <div id="previewModalMeta" class="text-[11px] text-[var(--muted-foreground)] truncate"></div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="previewGrabBtn" type="button" class="btn-primary h-7 px-3 rounded-lg text-xs font-semibold cursor-pointer">🚀 直接抓取到工作台</button>
+          <button type="button" onclick="closePreviewModal()" class="btn-secondary h-7 px-2.5 rounded-lg text-xs cursor-pointer">关闭</button>
+        </div>
+      </div>
+      <div id="previewModalBody" class="flex-1 overflow-y-auto p-5 text-xs leading-relaxed whitespace-pre-wrap text-[var(--foreground)]"></div>
+    </div>
+  </div>
+
+  <!-- Toast 提示 -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-[var(--foreground)] text-[var(--card)] text-xs font-semibold shadow-xl"></div>
+
+  <script>
+    const API_BASE = "";
+    const wbChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("zhixie_workbench_channel") : null;
+    let sessionsCache = [];
+    let activeSessionId = null;
+    let activeSessionDetail = null;
+    let workbenchSnapshot = null;
+    let isSending = false;
+
+    function escHtml(v) {
+      return String(v ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[m]));
+    }
+    function safeHttpUrl(u) {
+      const s = String(u || "").trim();
+      return /^https?:\/\//i.test(s) ? s : "";
+    }
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      if (!t) return;
+      t.innerText = msg;
+      t.classList.remove("hidden");
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.add("hidden"), 2800);
+    }
+    function toggleSessionSidebar() {
+      document.getElementById("sessionSidebar")?.classList.toggle("hidden");
+    }
+
+    function formatChatMarkdown(raw) {
+      let text = escHtml(raw || "");
+      // Inline code
+      text = text.replace(/`([^`\n]+)`/g, "<code>$1</code>");
+      // Markdown links [label](https://...)
+      text = text.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, label, url) => {
+        const clean = safeHttpUrl(url);
+        return clean ? `<a href="${clean}" target="_blank" rel="noopener">${label}</a>` : label;
+      });
+      // Bare URLs not already inside href="..."
+      text = text.replace(/(^|[\s(>])(https?:\/\/[^\s<)"']+)/g, (m, lead, url) => {
+        const clean = safeHttpUrl(url);
+        return clean ? `${lead}<a href="${clean}" target="_blank" rel="noopener">${url}</a>` : m;
+      });
+      // Bold
+      text = text.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+
+      const lines = text.split("\n");
+      const out = [];
+      let inUl = false;
+      let inOl = false;
+      const closeLists = () => {
+        if (inUl) { out.push("</ul>"); inUl = false; }
+        if (inOl) { out.push("</ol>"); inOl = false; }
+      };
+      for (const line of lines) {
+        const tr = line.trim();
+        if (!tr) { closeLists(); continue; }
+        if (tr.startsWith("### ")) { closeLists(); out.push(`<h3>${tr.slice(4)}</h3>`); }
+        else if (tr.startsWith("## ") || tr.startsWith("# ")) { closeLists(); out.push(`<h2>${tr.replace(/^#{1,2}\s+/, "")}</h2>`); }
+        else if (/^[-*•]\s+/.test(tr)) {
+          if (inOl) { out.push("</ol>"); inOl = false; }
+          if (!inUl) { out.push("<ul>"); inUl = true; }
+          out.push(`<li>${tr.replace(/^[-*•]\s+/, "")}</li>`);
+        } else if (/^\d+\.\s+/.test(tr)) {
+          if (inUl) { out.push("</ul>"); inUl = false; }
+          if (!inOl) { out.push("<ol>"); inOl = true; }
+          out.push(`<li>${tr.replace(/^\d+\.\s+/, "")}</li>`);
+        } else {
+          closeLists();
+          out.push(`<p>${tr}</p>`);
+        }
+      }
+      closeLists();
+      return out.join("");
+    }
+
+    function extractInlineUrls(text) {
+      const found = [];
+      const seen = new Set();
+      const re = /(https?:\/\/[^\s<>"')\]）]+)/g;
+      let m;
+      while ((m = re.exec(text || "")) !== null) {
+        const u = m[1].replace(/[.,;!?。，；！？]+$/, "");
+        if (safeHttpUrl(u) && !seen.has(u)) {
+          seen.add(u);
+          found.push(u);
+        }
+      }
+      return found;
+    }
+
+    function refreshWorkbenchSnapshotFromStorage() {
+      try {
+        const raw = localStorage.getItem("zhixie_workbench_snapshot");
+        workbenchSnapshot = raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        workbenchSnapshot = null;
+      }
+      renderWorkbenchContextPill();
+    }
+
+    function renderWorkbenchContextPill() {
+      const pill = document.getElementById("workbenchContextPill");
+      const searchBtn = document.getElementById("wbSearchRelatedBtn");
+      const title = workbenchSnapshot?.rewritten_title || workbenchSnapshot?.title || "";
+      if (pill) {
+        if (title) {
+          pill.innerText = `已同步工作台：《${title.slice(0, 26)}${title.length > 26 ? "..." : ""}》`;
+          pill.className = "px-2.5 py-0.5 rounded-full bg-[var(--primary-soft)] border border-[var(--border)] text-[11px] font-semibold text-[var(--primary)] truncate max-w-[380px]";
+        } else {
+          pill.innerText = "工作台暂无已加载素材";
+          pill.className = "px-2.5 py-0.5 rounded-full bg-[var(--content)] border border-[var(--border)] text-[11px] text-[var(--muted-foreground)] truncate max-w-[380px]";
+        }
+      }
+      if (searchBtn) searchBtn.classList.toggle("hidden", !title);
+    }
+
+    if (wbChannel) {
+      wbChannel.onmessage = (evt) => {
+        const msg = evt?.data;
+        if (!msg || typeof msg !== "object") return;
+        if (msg.type === "workbench_snapshot") {
+          workbenchSnapshot = msg.payload || null;
+          renderWorkbenchContextPill();
+        }
+      };
+    }
+    window.addEventListener("storage", (e) => {
+      if (e.key === "zhixie_workbench_snapshot") refreshWorkbenchSnapshotFromStorage();
+    });
+
+    async function pingOpenWorkbench(timeoutMs = 220) {
+      if (!wbChannel) return false;
+      return new Promise((resolve) => {
+        let settled = false;
+        const handler = (evt) => {
+          if (evt?.data?.type === "workbench_pong" && !settled) {
+            settled = true;
+            wbChannel.removeEventListener("message", handler);
+            resolve(true);
+          }
+        };
+        wbChannel.addEventListener("message", handler);
+        wbChannel.postMessage({ type: "ping_workbench" });
+        setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            wbChannel.removeEventListener("message", handler);
+            resolve(false);
+          }
+        }, timeoutMs);
+      });
+    }
+
+    async function pushLinkToWorkbench(url, title = "", autoRewrite = false) {
+      const cleanUrl = safeHttpUrl(url);
+      if (!cleanUrl) return showToast("链接格式无效");
+      const payload = { type: "workbench_import_url", url: cleanUrl, title: title || "", auto_rewrite: Boolean(autoRewrite), ts: Date.now() };
+      try {
+        localStorage.setItem("zhixie_pending_handoff", JSON.stringify(payload));
+      } catch (e) {}
+      const hasOpenWb = await pingOpenWorkbench();
+      if (hasOpenWb && wbChannel) {
+        wbChannel.postMessage(payload);
+        showToast(autoRewrite ? "✅ 已推送至工作台，正在直接抓取并转写..." : "✅ 已推送至已打开的工作台，正在自动抓取...");
+        return;
+      }
+      const targetUrl = `/?import_url=${encodeURIComponent(cleanUrl)}&import_title=${encodeURIComponent(title || "")}${autoRewrite ? "&auto_rewrite=1" : ""}`;
+      window.open(targetUrl, "zhixie_workbench");
+      showToast("已打开工作台并开始抓取该链接");
+    }
+
+    async function pushTextToWorkbench(title, content) {
+      const body = String(content || "").trim();
+      if (!body) return showToast("内容为空");
+      const payload = { type: "workbench_import_text", title: title || "AI 对话梳理素材", content: body, ts: Date.now() };
+      try {
+        localStorage.setItem("zhixie_pending_handoff", JSON.stringify(payload));
+      } catch (e) {}
+      const hasOpenWb = await pingOpenWorkbench();
+      if (hasOpenWb && wbChannel) {
+        wbChannel.postMessage(payload);
+        showToast("✅ 已将回复内容导入到工作台素材框");
+        return;
+      }
+      window.open("/?handoff=1", "zhixie_workbench");
+      showToast("已打开工作台并导入该文本素材");
+    }
+
+    function focusOrOpenWorkbench() {
+      const w = window.open("/", "zhixie_workbench");
+      if (w) w.focus();
+    }
+
+    async function previewLinkContent(url, title = "") {
+      const modal = document.getElementById("previewModal");
+      const titleEl = document.getElementById("previewModalTitle");
+      const metaEl = document.getElementById("previewModalMeta");
+      const bodyEl = document.getElementById("previewModalBody");
+      const grabBtn = document.getElementById("previewGrabBtn");
+      if (!modal) return;
+      modal.classList.remove("hidden");
+      titleEl.innerText = title || "正在抓取文章预览...";
+      metaEl.innerText = url;
+      bodyEl.innerText = "正在抓取网页正文并校验来源，请稍候...";
+      grabBtn.onclick = () => { closePreviewModal(); pushLinkToWorkbench(url, title, false); };
+
+      try {
+        const res = await fetch(`${API_BASE}/api/parse`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url })
+        });
+        const data = await res.json();
+        if (data.success) {
+          titleEl.innerText = data.title || title || "文章正文预读";
+          metaEl.innerText = `${data.detected_source || "媒体"} · ${data.word_count || 0}字 · ${data.image_count || 0}张配图`;
+          bodyEl.innerText = data.content || "";
+          grabBtn.onclick = () => { closePreviewModal(); pushLinkToWorkbench(url, data.title || title, false); };
+        } else {
+          bodyEl.innerText = `预读失败：${data.error || "目标站点限制了自动抓取，可点击原网页查看"}`;
+        }
+      } catch (e) {
+        bodyEl.innerText = `预读异常：${e.message}`;
+      }
+    }
+    function closePreviewModal() {
+      document.getElementById("previewModal")?.classList.add("hidden");
+    }
+
+    async function loadSessions(selectFirst = false) {
+      try {
+        const res = await fetch(`${API_BASE}/api/chat/sessions`);
+        sessionsCache = await res.json();
+        if (!Array.isArray(sessionsCache)) sessionsCache = [];
+        renderSessionList();
+        if (selectFirst) {
+          if (sessionsCache.length > 0) {
+            await openSession(sessionsCache[0].id);
+          } else {
+            await createNewSession(true);
+          }
+        }
+      } catch (e) {
+        console.error("loadSessions failed", e);
+      }
+    }
+
+    function renderSessionList() {
+      const container = document.getElementById("sessionListContainer");
+      if (!container) return;
+      const kw = (document.getElementById("sessionSearchInput")?.value || "").trim().toLowerCase();
+      const list = sessionsCache.filter(s => !kw || `${s.title} ${s.last_message_preview}`.toLowerCase().includes(kw));
+      if (!list.length) {
+        container.innerHTML = `<div class="py-8 text-center text-[var(--muted-foreground)]">${kw ? "未匹配到会话" : "暂无会话，点击上方新建"}</div>`;
+        return;
+      }
+      container.innerHTML = list.map(s => {
+        const active = s.id === activeSessionId;
+        return `
+          <div onclick="openSession('${escHtml(s.id)}')" class="group p-2.5 rounded-xl border cursor-pointer space-y-1 ${active ? "border-[var(--primary)] bg-[var(--primary-soft)]/70" : "border-transparent hover:border-[var(--border)] hover:bg-[var(--content)]/70"}">
+            <div class="flex items-center justify-between gap-1">
+              <span class="font-semibold truncate ${active ? "text-[var(--primary)]" : "text-[var(--foreground)]"}">${s.pinned ? "📌 " : ""}${escHtml(s.title || "新对话")}</span>
+              <div class="hidden group-hover:flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
+                <button type="button" onclick="togglePinSession('${escHtml(s.id)}', ${!s.pinned})" class="px-1 text-[11px] hover:text-[var(--primary)]" title="置顶">${s.pinned ? "取消顶" : "置顶"}</button>
+                <button type="button" onclick="deleteSessionById('${escHtml(s.id)}')" class="px-1 text-[11px] hover:text-[var(--danger)]" title="删除">✕</button>
+              </div>
+            </div>
+            <div class="text-[11px] text-[var(--muted-foreground)] truncate">${escHtml(s.last_message_preview || "点击开始对话找料...")}</div>
+            <div class="flex items-center justify-between text-[10px] text-[var(--muted-foreground)]">
+              <span>${s.persona === "yunbian_hardtech" ? "🛰️ 云边拾字" : "📄 通用"}</span>
+              <span>${s.message_count || 0} 条 · ${escHtml((s.updated_at || "").slice(5, 16))}</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function createNewSession(silent = false) {
+      try {
+        const persona = document.getElementById("sessionPersonaSelect")?.value || "yunbian_hardtech";
+        const res = await fetch(`${API_BASE}/api/chat/sessions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ persona })
+        });
+        const detail = await res.json();
+        activeSessionId = detail.id;
+        activeSessionDetail = detail;
+        await loadSessions(false);
+        renderActiveSession();
+        if (!silent) showToast("已创建新对话");
+      } catch (e) {
+        if (!silent) showToast("新建对话失败：" + e.message);
+      }
+    }
+
+    async function openSession(id) {
+      if (!id) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/chat/sessions/${encodeURIComponent(id)}`);
+        if (!res.ok) throw new Error("会话读取失败");
+        activeSessionDetail = await res.json();
+        activeSessionId = activeSessionDetail.id;
+        const pSel = document.getElementById("sessionPersonaSelect");
+        if (pSel && activeSessionDetail.persona) pSel.value = activeSessionDetail.persona;
+        renderSessionList();
+        renderActiveSession();
+      } catch (e) {
+        showToast(e.message);
+      }
+    }
+
+    async function changeCurrentSessionPersona(val) {
+      if (!activeSessionId) return;
+      try {
+        await fetch(`${API_BASE}/api/chat/sessions/${encodeURIComponent(activeSessionId)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ persona: val })
+        });
+        await loadSessions(false);
+        showToast(val === "yunbian_hardtech" ? "已切为：云边拾字·硬核科技基建" : "已切为：通用编辑助手");
+      } catch (e) {}
+    }
+
+    async function togglePinSession(id, pinned) {
+      await fetch(`${API_BASE}/api/chat/sessions/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pinned })
+      });
+      await loadSessions(false);
+    }
+
+    async function renameActiveSession() {
+      if (!activeSessionId) return;
+      const curTitle = activeSessionDetail?.title || "";
+      const next = prompt("输入新的会话标题：", curTitle);
+      if (!next || !next.trim()) return;
+      await fetch(`${API_BASE}/api/chat/sessions/${encodeURIComponent(activeSessionId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: next.trim() })
+      });
+      if (activeSessionDetail) activeSessionDetail.title = next.trim();
+      await loadSessions(false);
+    }
+
+    async function clearActiveSession() {
+      if (!activeSessionId || !confirm("确定清空当前对话的全部消息？")) return;
+      const res = await fetch(`${API_BASE}/api/chat/sessions/${encodeURIComponent(activeSessionId)}/clear`, { method: "POST" });
+      if (res.ok) {
+        activeSessionDetail = await res.json();
+        await loadSessions(false);
+        renderActiveSession();
+      }
+    }
+
+    async function deleteSessionById(id) {
+      if (!confirm("确定删除该历史会话？")) return;
+      const res = await fetch(`${API_BASE}/api/chat/sessions/${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (res.ok) {
+        const wasActive = id === activeSessionId;
+        await loadSessions(wasActive);
+      }
+    }
+
+    function renderActiveSession() {
+      const container = document.getElementById("chatMessages");
+      if (!container) return;
+      const msgs = activeSessionDetail?.messages || [];
+      if (!msgs.length) {
+        container.innerHTML = `
+          <div class="max-w-2xl mx-auto py-8 space-y-5">
+            <div class="text-center space-y-2">
+              <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] text-xs font-semibold">
+                🛰️ 云边拾字 · AI 找料与创作搭档
+              </div>
+              <h2 class="text-base font-bold">告诉我你想找什么选题链接，或直接分析工作台当前文章</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">联网检索会抓取真实可导入文章链接，在回复下方点击按钮即可直接送到工作台抓取。</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+              <button type="button" onclick="quickPrompt('帮我搜几篇最近商业航天或可回收火箭最新进展报道链接')" class="text-left p-3 rounded-xl border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] hover:bg-[var(--primary-soft)]/40 cursor-pointer space-y-1">
+                <div class="font-bold text-[var(--primary)]">🚀 搜商业航天最新链接</div>
+                <div class="text-[11px] text-[var(--muted-foreground)]">检索头条/全网/官媒可回收火箭报道</div>
+              </button>
+              <button type="button" onclick="quickPrompt('帮我搜中国近期大桥、高铁或特高压重大基建工程新闻链接')" class="text-left p-3 rounded-xl border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] hover:bg-[var(--primary-soft)]/40 cursor-pointer space-y-1">
+                <div class="font-bold text-[var(--primary)]">🌉 搜大国基建工程报道</div>
+                <div class="text-[11px] text-[var(--muted-foreground)]">筛选光明网/官媒大桥、隧道、电网实讯</div>
+              </button>
+              <button type="button" onclick="quickPrompt('帮我找最近国产芯片、算力中心或人形机器人技术突破链接')" class="text-left p-3 rounded-xl border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] hover:bg-[var(--primary-soft)]/40 cursor-pointer space-y-1">
+                <div class="font-bold text-[var(--primary)]">🔬 搜硬核芯片与AI突破</div>
+                <div class="text-[11px] text-[var(--muted-foreground)]">获取 IT之家/36氪等可抓取技术长文</div>
+              </button>
+              <button type="button" onclick="quickPrompt('结合工作台当前文章，帮我把核心参数翻译成普通人听得懂的类比，并给3个避免同质扣分的切入角度')" class="text-left p-3 rounded-xl border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] hover:bg-[var(--primary-soft)]/40 cursor-pointer space-y-1">
+                <div class="font-bold text-[var(--primary)]">✍️ 联动工作台深化角度</div>
+                <div class="text-[11px] text-[var(--muted-foreground)]">直接针对工作台当前稿件给尺度翻译与避坑建议</div>
+              </button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = `<div class="max-w-3xl mx-auto space-y-5">${msgs.map((m, idx) => renderMessageBubble(m, idx)).join("")}</div>`;
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function renderLinkCards(links) {
+      if (!Array.isArray(links) || !links.length) return "";
+      const cards = links.map(lk => {
+        const cleanUrl = safeHttpUrl(lk.url);
+        if (!cleanUrl) return "";
+        const encUrl = encodeURIComponent(cleanUrl).replace(/'/g, "%27");
+        const encTitle = encodeURIComponent(lk.title || "").replace(/'/g, "%27");
+        const badge = lk.is_official
+          ? `<span class="px-1.5 py-0.5 rounded bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border)] font-semibold">权威/官媒</span>`
+          : `<span class="px-1.5 py-0.5 rounded bg-[var(--content)] text-[var(--muted-foreground)] border border-[var(--border)]">资讯源</span>`;
+        return `
+          <div class="p-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]/70 space-y-1.5">
+            <div class="flex items-center justify-between gap-2 text-[11px]">
+              <div class="flex items-center gap-1.5 min-w-0">
+                ${badge}
+                <span class="font-medium text-[var(--muted-foreground)] truncate">${escHtml(lk.source || "")}</span>
+                ${lk.published_at ? `<span class="text-[10px] text-[var(--muted-foreground)] shrink-0">${escHtml(lk.published_at)}</span>` : ""}
+              </div>
+              <a href="${escHtml(cleanUrl)}" target="_blank" rel="noopener" class="text-[11px] text-[var(--muted-foreground)] hover:text-[var(--primary)] shrink-0">原文 ↗</a>
+            </div>
+            <div class="text-xs font-semibold text-[var(--foreground)] leading-snug">${escHtml(lk.title || cleanUrl)}</div>
+            ${lk.snippet ? `<div class="text-[11px] text-[var(--muted-foreground)] line-clamp-2">${escHtml(lk.snippet)}</div>` : ""}
+            <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+              <button type="button" onclick="pushLinkToWorkbench(decodeURIComponent('${encUrl}'), decodeURIComponent('${encTitle}'), false)" class="btn-primary h-6 px-2.5 rounded-md text-[11px] font-semibold cursor-pointer">
+                🚀 直接抓取到工作台
+              </button>
+              <button type="button" onclick="pushLinkToWorkbench(decodeURIComponent('${encUrl}'), decodeURIComponent('${encTitle}'), true)" class="btn-secondary h-6 px-2.5 rounded-md text-[11px] font-semibold cursor-pointer">
+                ⚡ 抓取并转写
+              </button>
+              <button type="button" onclick="previewLinkContent(decodeURIComponent('${encUrl}'), decodeURIComponent('${encTitle}'))" class="btn-secondary h-6 px-2 rounded-md text-[11px] cursor-pointer">
+                👁️ 预读
+              </button>
+            </div>
+          </div>
+        `;
+      }).filter(Boolean).join("");
+      if (!cards) return "";
+      return `
+        <div class="mt-2.5 pt-2.5 border-t border-[var(--border)] space-y-2">
+          <div class="text-[11px] font-bold text-[var(--primary)]">🔗 可抓取链接（点击直接送往工作台）：</div>
+          <div class="grid grid-cols-1 gap-2">${cards}</div>
+        </div>
+      `;
+    }
+
+    function renderMessageBubble(m, idx) {
+      if (m.role === "user") {
+        return `
+          <div class="flex justify-end">
+            <div class="max-w-[82%] px-3.5 py-2.5 rounded-2xl rounded-br-sm bg-[var(--primary)] text-[var(--primary-foreground)] text-xs leading-relaxed whitespace-pre-wrap shadow-sm">${escHtml(m.content)}</div>
+          </div>
+        `;
+      }
+      // Merge backend verified searched links + any unique inline HTTP links found in content
+      const serverLinks = Array.isArray(m.links) ? m.links : [];
+      const seenUrls = new Set(serverLinks.map(l => l.url));
+      const extraInline = extractInlineUrls(m.content)
+        .filter(u => !seenUrls.has(u))
+        .map(u => ({ title: u, url: u, source: "回复提及链接", published_at: "", snippet: "", is_official: false }));
+      const allLinks = [...serverLinks, ...extraInline];
+
+      const safeCopyIdx = idx;
+      return `
+        <div class="flex justify-start">
+          <div class="w-full max-w-[94%] p-4 rounded-2xl rounded-bl-sm bg-[var(--card)] border border-[var(--border)] shadow-sm space-y-2">
+            <div class="flex items-center justify-between text-[11px] text-[var(--muted-foreground)]">
+              <span class="font-semibold text-[var(--primary)]">🤖 AI 编辑助手${m.search_query ? ` · 已检索「${escHtml(m.search_query)}」` : ""}</span>
+              <span>${escHtml((m.created_at || "").slice(11, 16))}</span>
+            </div>
+            <div class="chat-prose text-xs text-[var(--foreground)]">${formatChatMarkdown(m.content)}</div>
+            ${renderLinkCards(allLinks)}
+            <div class="pt-2 border-t border-dashed border-[var(--border)] flex flex-wrap items-center gap-2 text-[11px]">
+              <button type="button" onclick="copyChatMsg(${safeCopyIdx})" class="btn-secondary h-6 px-2 rounded text-[11px] cursor-pointer">📋 复制内容</button>
+              <button type="button" onclick="sendChatMsgToWorkbench(${safeCopyIdx})" class="btn-secondary h-6 px-2 rounded text-[11px] cursor-pointer">📤 导入工作台作素材</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function copyChatMsg(idx) {
+      const m = (activeSessionDetail?.messages || [])[idx];
+      if (!m?.content) return;
+      try {
+        await navigator.clipboard.writeText(m.content);
+        showToast("已复制该条回复");
+      } catch (e) {
+        showToast("复制失败，请手动选中");
+      }
+    }
+
+    function sendChatMsgToWorkbench(idx) {
+      const m = (activeSessionDetail?.messages || [])[idx];
+      if (!m?.content) return;
+      pushTextToWorkbench(activeSessionDetail?.title || "AI 对话梳理素材", m.content);
+    }
+
+    function quickPrompt(text) {
+      const input = document.getElementById("chatInput");
+      if (!input) return;
+      input.value = text;
+      handleSendChat();
+    }
+
+    function searchRelatedToWorkbench() {
+      const title = workbenchSnapshot?.rewritten_title || workbenchSnapshot?.title || "";
+      if (!title) return showToast("工作台暂无已加载标题");
+      const input = document.getElementById("chatInput");
+      if (input) input.value = `帮我搜几篇与「${title.slice(0, 32)}」相关的最新报道或权威链接`;
+      handleSendChat();
+    }
+
+    function handleInputKeydown(evt) {
+      if (evt.key === "Enter" && !evt.shiftKey) {
+        evt.preventDefault();
+        handleSendChat();
+      }
+    }
+
+    function buildWorkbenchPayload() {
+      const attach = document.getElementById("attachWorkbenchCtx")?.checked;
+      if (!attach || !workbenchSnapshot) return null;
+      return {
+        title: workbenchSnapshot.title || "",
+        content: (workbenchSnapshot.content || "").slice(0, 3000),
+        source_url: workbenchSnapshot.source_url || "",
+        rewritten_title: workbenchSnapshot.rewritten_title || "",
+        rewritten_content: (workbenchSnapshot.rewritten_content || "").slice(0, 3000),
+        scene: workbenchSnapshot.scene || "",
+        is_official: Boolean(workbenchSnapshot.is_official),
+      };
+    }
+
+    async function runQuickLinkSearch() {
+      const input = document.getElementById("chatInput");
+      const raw = (input?.value || "").trim() || workbenchSnapshot?.title || "";
+      if (!raw) return showToast("请先输入要检索的关键词");
+      if (!activeSessionId) await createNewSession(true);
+
+      const btn = document.getElementById("quickSearchBtn");
+      if (btn) { btn.disabled = true; btn.innerText = "检索中..."; }
+      try {
+        const res = await fetch(`${API_BASE}/api/chat/search-links`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query: raw, limit: 8 })
+        });
+        const links = await res.json();
+        const syntheticMsg = {
+          id: `local_${Date.now()}`,
+          role: "assistant",
+          created_at: new Date().toTimeString().slice(0, 8),
+          search_query: raw.slice(0, 30),
+          content: links.length
+            ? `已针对 **“${escHtml(raw)}”** 检索到 **${links.length}** 条可抓取文章链接，可直接点击下方按钮送往工作台抓取：`
+            : `暂未针对 **“${escHtml(raw)}”** 检出直接可用的文章链接，建议精简为 2~3 个实体关键词后重试。`,
+          links
+        };
+        if (activeSessionDetail) {
+          activeSessionDetail.messages = [...(activeSessionDetail.messages || []), syntheticMsg];
+          renderActiveSession();
+        }
+      } catch (e) {
+        showToast("链接检索异常：" + e.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerText = "🔍 仅搜链接（0 Token）"; }
+      }
+    }
+
+    async function handleSendChat() {
+      if (isSending) return;
+      const input = document.getElementById("chatInput");
+      const message = (input?.value || "").trim();
+      if (!message) return showToast("请输入问题或搜索需求");
+      if (!activeSessionId) await createNewSession(true);
+
+      isSending = true;
+      const sendBtn = document.getElementById("sendBtn");
+      const sendText = document.getElementById("sendBtnText");
+      if (sendBtn) sendBtn.disabled = true;
+      if (sendText) sendText.innerText = "思考中...";
+
+      // Optimistic user bubble
+      if (activeSessionDetail) {
+        activeSessionDetail.messages = [
+          ...(activeSessionDetail.messages || []),
+          { id: "pending_u", role: "user", content: message, created_at: new Date().toTimeString().slice(0, 8), links: [] },
+        ];
+        renderActiveSession();
+      }
+      input.value = "";
+
+      try {
+        const res = await fetch(`${API_BASE}/api/chat/sessions/${encodeURIComponent(activeSessionId)}/messages`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message,
+            enable_web_search: Boolean(document.getElementById("enableWebSearchToggle")?.checked),
+            workbench_context: buildWorkbenchPayload(),
+          })
+        });
+        const data = await res.json();
+        if (data.success && data.session) {
+          activeSessionDetail = data.session;
+          await loadSessions(false);
+          renderActiveSession();
+        } else {
+          showToast("回复失败：" + (data.error || "请求异常"));
+        }
+      } catch (e) {
+        showToast("发送异常：" + e.message);
+      } finally {
+        isSending = false;
+        if (sendBtn) sendBtn.disabled = false;
+        if (sendText) sendText.innerText = "发送";
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", async () => {
+      refreshWorkbenchSnapshotFromStorage();
+      await loadSessions(true);
+    });
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") closePreviewModal();
+    });
+  </script>
+</body>
+</html>
