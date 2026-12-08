@@ -840,6 +840,14 @@ async def stream_chat_message(session_id: str, req: ChatSendRequest):
     )
 
 
+@app.post("/api/chat/sessions/{session_id}/quick-search")
+async def quick_search_in_chat_session(session_id: str, req: ChatSearchLinksRequest):
+    detail, links = await chat_svc.quick_search_in_session(session_id, req.query, limit=req.limit)
+    if not detail:
+        raise HTTPException(status_code=404, detail="对话会话不存在")
+    return {"success": True, "session": detail, "links": links}
+
+
 @app.post("/api/chat/search-links", response_model=List[ChatLinkItem])
 async def search_chat_links(req: ChatSearchLinksRequest):
     return await chat_svc.search_candidate_links(req.query, limit=req.limit)

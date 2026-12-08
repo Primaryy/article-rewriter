@@ -8,6 +8,9 @@ from ..config import load_config
 REASONING_MODEL_PATTERNS = (
     "reasoner",
     "deepseek-r1",
+    "deepseek-v4",
+    "deepseek-v3.2",
+    "qwen3",
     "/r1",
     "-r1",
     "qwq",
@@ -17,24 +20,68 @@ REASONING_MODEL_PATTERNS = (
     "o4-",
 )
 
+NO_TEMP_REASONING_PATTERNS = ("reasoner", "deepseek-r1", "/r1", "-r1", "o1-", "o3-", "o4-")
+
+_RUNTIME_REASONING_MODELS: set[str] = set()
+
+THINK_TAG_PAIRS: Tuple[Tuple[str, str], ...] = (
+    ("<think>", "</think>"),
+    ("<thinking>", "</thinking>"),
+    ("<thought>", "</thought>"),
+    ("<｜思考｜>", "</｜思考｜>"),
+    ("<|思考|>", "</|思考|>"),
+)
+
+
+def register_runtime_reasoning_model(model_name: str) -> None:
+    m = (model_name or "").strip().lower()
+    if m:
+        _RUNTIME_REASONING_MODELS.add(m)
+
 
 def is_native_reasoning_model(model_name: str) -> bool:
     """判断模型标识是否为原生输出思考链（reasoning_content）的推理模型。"""
     m = (model_name or "").strip().lower()
     if not m:
         return False
-    if m in ("o1", "o3", "o4", "r1"):
+    if m in ("o1", "o3", "o4", "r1") or m in _RUNTIME_REASONING_MODELS:
         return True
     return any(tok in m for tok in REASONING_MODEL_PATTERNS)
 
 
+def _is_strict_no_temp_model(model_name: str) -> bool:
+    m = (model_name or "").strip().lower()
+    return m in ("o1", "o3", "o4", "r1") or any(tok in m for tok in NO_TEMP_REASONING_PATTERNS)
+
+
 class ThinkStreamParser:
-    """流式解析文本中的 `<think>...</think>` 思考过程，零标签泄漏切分 reasoning 与 content。"""
+    """流式解析 `<think>` / `<｜思考｜>` / `<thinking>` 等思考标签（含反引号包裹），零泄漏切分 reasoning 与 content。"""
 
     def __init__(self) -> None:
         self._buf: str = ""
         self._in_think: bool = False
+        self._active_close: str = "</think>"
         self._strip_leading_nl: bool = False
+        # 预计算全量开标签候选（长匹配优先）及对应的核心闭标签
+        self._open_variants: List[Tuple[str, str]] = []
+        for o_tag, c_tag in THINK_TAG_PAIRS:
+            self._open_variants.append((f"`{o_tag}`", c_tag))
+            self._open_variants.append((f"`{o_tag}", c_tag))
+            self._open_variants.append((f"{o_tag}`", c_tag))
+            self._open_variants.append((o_tag, c_tag))
+
+    def _close_variants(self) -> List[str]:
+        c = self._active_close
+        return [f"`{c}`", f"`{c}", f"{c}`", c]
+
+    def _find_earliest_marker(self) -> int:
+        idx_lt = self._buf.find("<")
+        idx_bt = self._buf.find("`")
+        if idx_lt == -1:
+            return idx_bt
+        if idx_bt == -1:
+            return idx_lt
+        return min(idx_lt, idx_bt)
 
     def feed(self, chunk: str) -> List[Dict[str, str]]:
         if not chunk:
@@ -49,31 +96,46 @@ class ThinkStreamParser:
                     break
                 self._strip_leading_nl = False
 
-            tag = "</think>" if self._in_think else "<think>"
             ev_type = "reasoning" if self._in_think else "content"
-
-            lt_idx = self._buf.find("<")
-            if lt_idx == -1:
+            pos = self._find_earliest_marker()
+            if pos == -1:
                 events.append({"type": ev_type, "delta": self._buf})
                 self._buf = ""
                 break
 
-            if lt_idx > 0:
-                events.append({"type": ev_type, "delta": self._buf[:lt_idx]})
-                self._buf = self._buf[lt_idx:]
+            if pos > 0:
+                events.append({"type": ev_type, "delta": self._buf[:pos]})
+                self._buf = self._buf[pos:]
 
             rem_lower = self._buf.lower()
-            if rem_lower.startswith(tag):
-                self._buf = self._buf[len(tag):]
-                self._in_think = not self._in_think
-                self._strip_leading_nl = True
-                continue
+            candidates = (
+                [(cv, None) for cv in self._close_variants()]
+                if self._in_think
+                else self._open_variants
+            )
 
-            if len(self._buf) < len(tag) and tag.startswith(rem_lower):
-                # 可能是跨分片的半截标签（如 "<th" 或 "</thi"），暂存等待下一片
+            matched = False
+            pending_prefix = False
+            for tok, next_close in candidates:
+                if rem_lower.startswith(tok):
+                    self._buf = self._buf[len(tok):]
+                    if self._in_think:
+                        self._in_think = False
+                    else:
+                        self._in_think = True
+                        self._active_close = next_close or "</think>"
+                    self._strip_leading_nl = True
+                    matched = True
+                    break
+                if len(self._buf) < len(tok) and tok.startswith(rem_lower):
+                    pending_prefix = True
+
+            if matched:
+                continue
+            if pending_prefix:
                 break
 
-            # 普通 '<' 字符，并非 <think>/<\/think> 标签
+            # 普通 '<' 或 '`' 字符
             events.append({"type": ev_type, "delta": self._buf[0]})
             self._buf = self._buf[1:]
 
@@ -89,7 +151,7 @@ class ThinkStreamParser:
 
 
 def split_think_tags(text: str) -> Tuple[str, str]:
-    """将完整文本中的 `<think>...</think>` 抽离为 `(reasoning, clean_content)`。"""
+    """将完整文本中的 `<think>` / `<｜思考｜>` 等抽离为 `(reasoning, clean_content)`。"""
     if not text:
         return "", ""
     parser = ThinkStreamParser()
@@ -191,12 +253,13 @@ class LLMClient:
         model: Optional[str] = None,
         temperature: float = 0.6,
         reasoning_effort: Optional[str] = None,
+        suppress_reasoning: bool = False,
         timeout: float = 120.0,
     ) -> AsyncIterator[Dict[str, str]]:
         """
         流式调用 OpenAI 兼容 `/v1/chat/completions`，统一输出：
         `{"type": "reasoning" | "content", "delta": str}`
-        同时兼容原生 `delta.reasoning_content` 与 `<think>...</think>` 思维链标签。
+        同时兼容原生 `delta.reasoning_content` 与 `<think>` / `<｜思考｜>` 等思维链标签。
         """
         cfg = load_config()
         base_url = normalize_base_url(cfg.base_url)
@@ -212,8 +275,8 @@ class LLMClient:
             "messages": messages,
             "stream": True,
         }
-        # DeepSeek-R1/o1 等原生推理模型部分中转站不支持自定义 temperature，常规模型正常传
-        if not is_native_reasoning_model(target_model):
+        # DeepSeek-R1/o1 等硬性不接受 temperature 的模型不传，其余模型保留 temperature
+        if not _is_strict_no_temp_model(target_model):
             base_payload["temperature"] = temperature
 
         use_effort = bool(reasoning_effort and is_native_reasoning_model(target_model))
@@ -265,9 +328,11 @@ class LLMClient:
                             msg_obj = ((data.get("choices") or [{}])[0]).get("message") or {}
                             native_r = msg_obj.get("reasoning_content") or msg_obj.get("reasoning") or ""
                             if native_r:
-                                yield {"type": "reasoning", "delta": str(native_r)}
+                                register_runtime_reasoning_model(target_model)
+                                if not suppress_reasoning:
+                                    yield {"type": "reasoning", "delta": str(native_r)}
                             r_parsed, c_parsed = split_think_tags(str(msg_obj.get("content") or ""))
-                            if r_parsed:
+                            if r_parsed and not suppress_reasoning:
                                 yield {"type": "reasoning", "delta": r_parsed}
                             if c_parsed:
                                 yield {"type": "content", "delta": c_parsed}
@@ -302,14 +367,20 @@ class LLMClient:
 
                             native_r = delta.get("reasoning_content") or delta.get("reasoning") or delta.get("thought")
                             if native_r:
-                                yield {"type": "reasoning", "delta": str(native_r)}
+                                register_runtime_reasoning_model(target_model)
+                                if not suppress_reasoning:
+                                    yield {"type": "reasoning", "delta": str(native_r)}
 
                             c_delta = delta.get("content")
                             if c_delta:
                                 for ev in parser.feed(str(c_delta)):
+                                    if suppress_reasoning and ev["type"] == "reasoning":
+                                        continue
                                     yield ev
 
                         for ev in parser.flush():
+                            if suppress_reasoning and ev["type"] == "reasoning":
+                                continue
                             yield ev
                         return
             except httpx.ConnectError:

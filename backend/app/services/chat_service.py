@@ -128,7 +128,9 @@ class AIChatService:
         msgs = raw.get("messages") or []
         last_prev = ""
         if msgs:
-            last_prev = re.sub(r"\s+", " ", str(msgs[-1].get("content") or "")).strip()[:64]
+            raw_content = str(msgs[-1].get("content") or "")
+            _, clean_prev = split_think_tags(raw_content)
+            last_prev = re.sub(r"\s+", " ", clean_prev or raw_content).strip()[:64]
         return ChatSessionSummary(
             id=str(raw["id"]),
             title=str(raw.get("title") or "新对话"),
@@ -636,9 +638,9 @@ class AIChatService:
             id=f"msg_{uuid.uuid4().hex[:10]}",
             role="assistant",
             content=(clean_content or raw_reply or "").strip(),
-            reasoning=reasoning_text,
+            reasoning=reasoning_text if thinking_depth != "off" else "",
             thinking_depth=thinking_depth,
-            thinking_duration_ms=duration_ms,
+            thinking_duration_ms=duration_ms if thinking_depth != "off" else 0,
             model_used=model_used,
             created_at=_now_str(),
             links=searched_links,
@@ -660,6 +662,46 @@ class AIChatService:
             reply_message=assistant_msg,
             searched_links=searched_links,
         )
+
+    async def quick_search_in_session(
+        self, session_id: str, query: str, limit: int = 8
+    ) -> Tuple[Optional[ChatSessionDetail], List[ChatLinkItem]]:
+        """零大模型 Token 检索链接并持久化保存到会话消息中，避免刷新或追问后丢失。"""
+        clean_q = _extract_search_query(query) or (query or "").strip()[:42]
+        links = await self.search_candidate_links(clean_q, limit=limit) if clean_q else []
+        now = _now_str()
+        content_txt = (
+            f"已针对 **“{clean_q}”** 检索到 **{len(links)}** 条可抓取文章链接，点击卡片按钮即可直接送往工作台："
+            if links
+            else f"暂未针对 **“{clean_q}”** 检出直接可用的文章链接，建议精简为 2~3 个实体关键词后重试。"
+        )
+        search_msg = ChatMessage(
+            id=f"msg_{uuid.uuid4().hex[:10]}",
+            role="assistant",
+            content=content_txt,
+            reasoning="",
+            thinking_depth="off",
+            thinking_duration_ms=0,
+            model_used="零Token直搜",
+            created_at=now,
+            links=links,
+            search_query=clean_q[:30],
+        )
+        async with self.lock:
+            sessions = self._read_store_sync()
+            target = next((s for s in sessions if s["id"] == session_id), None)
+            if not target:
+                return None, links
+            msgs = list(target.get("messages") or [])
+            msgs.append(search_msg.model_dump())
+            if len(msgs) > 80:
+                msgs = msgs[-80:]
+            target["messages"] = msgs
+            if (target.get("title") or "新对话") == "新对话" and clean_q:
+                target["title"] = f"找料：{clean_q[:18]}"
+            target["updated_at"] = now
+            self._write_store_sync(sessions)
+            return self._to_detail(target), links
 
     async def stream_message(self, session_id: str, req: ChatSendRequest) -> AsyncIterator[str]:
         """SSE 流式执行检索、深度思考与作答，逐字推送状态与结果。"""
@@ -704,6 +746,7 @@ class AIChatService:
                 model=model_used,
                 temperature=0.55 if thinking_depth != "deep" else 0.45,
                 reasoning_effort=reasoning_effort,
+                suppress_reasoning=(thinking_depth == "off"),
                 timeout=120.0,
             ):
                 ev_type = ev.get("type")

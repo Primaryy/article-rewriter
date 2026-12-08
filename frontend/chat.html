@@ -463,6 +463,7 @@
     let modelOverride = "";
     let autoScrollLocked = true;
     const expandedThinkKeys = new Set();
+    const collapsedThinkKeys = new Set();
     const collapsedLinkKeys = new Set();
     const codeSnippetStore = [];
 
@@ -1113,7 +1114,7 @@
       }
     }
 
-    function toggleThinkPanel(key, btnEl) {
+    function toggleThinkPanel(key, btnEl, defaultOpen = false) {
       const card = btnEl?.closest("[data-think-card]");
       const body = card?.querySelector("[data-think-body]");
       const chev = card?.querySelector("[data-think-chev]");
@@ -1121,8 +1122,13 @@
       const nowHidden = !body.classList.contains("hidden");
       body.classList.toggle("hidden", nowHidden);
       if (chev) chev.style.transform = nowHidden ? "rotate(-90deg)" : "rotate(0deg)";
-      if (nowHidden) expandedThinkKeys.delete(key);
-      else expandedThinkKeys.add(key);
+      if (nowHidden) {
+        expandedThinkKeys.delete(key);
+        if (defaultOpen) collapsedThinkKeys.add(key);
+      } else {
+        expandedThinkKeys.add(key);
+        collapsedThinkKeys.delete(key);
+      }
     }
 
     function toggleLinksPanel(key, btnEl) {
@@ -1137,7 +1143,7 @@
       else collapsedLinkKeys.delete(key);
     }
 
-    function renderThinkingCard(m, msgKey) {
+    function renderThinkingCard(m, msgKey, isLatestMsg = false) {
       const reasoning = String(m.reasoning || "").trim();
       const isLiveThinking = Boolean(m._isStreaming && m._phase === "thinking");
       if (!reasoning && !isLiveThinking) return "";
@@ -1154,12 +1160,15 @@
           : `思考过程 · ${depthLabel}`;
       }
 
-      // 默认展开最新正在思考/刚完成的块，其余或手动折叠保持记忆
-      const isExpanded = m._isStreaming ? true : expandedThinkKeys.has(msgKey);
+      // 正在推理或最新一条带思考的回复默认展开，历史老消息默认折叠
+      const defaultOpen = Boolean(m._isStreaming || isLatestMsg);
+      const isExpanded = m._isStreaming
+        ? true
+        : (isLatestMsg ? !collapsedThinkKeys.has(msgKey) : expandedThinkKeys.has(msgKey));
 
       return `
         <div data-think-card class="rounded-xl border border-[var(--border)] bg-[var(--think-bg)] overflow-hidden">
-          <button type="button" onclick="toggleThinkPanel('${escHtml(msgKey)}', this)"
+          <button type="button" onclick="toggleThinkPanel('${escHtml(msgKey)}', this, ${defaultOpen})"
             class="w-full px-3 py-2 flex items-center justify-between gap-2 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer select-none">
             <span class="flex items-center gap-2 font-medium min-w-0">
               <span class="w-2 h-2 rounded-full shrink-0 ${m._isStreaming && !m._answerStarted ? "bg-[var(--primary)] pulse-dot" : "bg-[var(--success)]"}"></span>
@@ -1231,7 +1240,7 @@
       `;
     }
 
-    function renderMessageItem(m, idx) {
+    function renderMessageItem(m, idx, isLatestMsg = false) {
       const msgKey = m.id || `msg_${idx}`;
       if (m.role === "user") {
         return `
@@ -1271,7 +1280,7 @@
           <div class="flex-1 min-w-0 space-y-2.5">
             ${searchPhaseBar}
             ${renderLinkCardsPanel(allLinks, `${msgKey}_links`, m.search_query)}
-            ${renderThinkingCard(m, `${msgKey}_think`)}
+            ${renderThinkingCard(m, `${msgKey}_think`, isLatestMsg)}
             ${answerHtml ? `<div class="chat-prose">${answerHtml}</div>` : ""}
             ${!m._isStreaming ? `
               <div class="pt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--muted-foreground)]">
@@ -1334,7 +1343,7 @@
         return;
       }
 
-      container.innerHTML = `<div class="max-w-[820px] mx-auto space-y-6 pb-4">${msgs.map((m, idx) => renderMessageItem(m, idx)).join("")}</div>`;
+      container.innerHTML = `<div class="max-w-[820px] mx-auto space-y-6 pb-4">${msgs.map((m, idx) => renderMessageItem(m, idx, idx === msgs.length - 1)).join("")}</div>`;
       scrollToBottom(false);
     }
 
@@ -1460,29 +1469,20 @@
       const btn = document.getElementById("quickSearchBtn");
       if (btn) { btn.disabled = true; btn.innerText = "检索中..."; }
       try {
-        const res = await fetch(`${API_BASE}/api/chat/search-links`, {
+        const res = await fetch(`${API_BASE}/api/chat/sessions/${encodeURIComponent(activeSessionId)}/quick-search`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ query: raw, limit: 8 })
         });
-        const links = await res.json();
-        const syntheticMsg = {
-          id: `local_${Date.now()}`,
-          role: "assistant",
-          created_at: new Date().toTimeString().slice(0, 8),
-          search_query: raw.slice(0, 30),
-          thinking_depth: "off",
-          model_used: "零Token直搜",
-          content: links.length
-            ? `已针对 **“${escHtml(raw)}”** 检索到 **${links.length}** 条可抓取文章链接，点击卡片按钮即可直接送往工作台：`
-            : `暂未针对 **“${escHtml(raw)}”** 检出直接可用的文章链接，建议精简为 2~3 个实体关键词后重试。`,
-          links
-        };
-        if (activeSessionDetail) {
-          activeSessionDetail.messages = [...(activeSessionDetail.messages || []), syntheticMsg];
+        const data = await res.json();
+        if (data?.success && data.session) {
+          activeSessionDetail = data.session;
+          await loadSessions(false);
           autoScrollLocked = true;
           renderActiveSession();
           scrollToBottom(true);
+        } else {
+          showToast("检索保存失败：" + (data?.detail || "请求异常"));
         }
       } catch (e) {
         showToast("链接检索异常：" + e.message);
@@ -1681,6 +1681,9 @@
       initComposerPreferences();
       refreshWorkbenchSnapshotFromStorage();
       await Promise.all([loadGlobalModelConfig(), loadSessions(true)]);
+    });
+    window.addEventListener("resize", () => {
+      if (window.innerWidth < 768) toggleSessionSidebar(false);
     });
     document.addEventListener("click", (e) => {
       const pop = document.getElementById("modelPopover");
