@@ -259,10 +259,15 @@
           <a href="/official-watch" class="seg-idle px-2.5 sm:px-3 py-1 rounded-md whitespace-nowrap shrink-0">官网文章转写</a>
           <a href="/chat" class="seg-active px-2.5 sm:px-3 py-1 rounded-md whitespace-nowrap shrink-0">AI 对话找料</a>
         </nav>
-        <span id="activeSessionHeading" onclick="renameActiveSession()" title="点击重命名当前对话"
-          class="hidden lg:inline-block text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] truncate max-w-[200px] cursor-pointer pl-1">
-          新对话
-        </span>
+        <div id="activeSessionTitleWrap" class="hidden lg:flex items-center gap-1 min-w-0 max-w-[230px] pl-1">
+          <span id="activeSessionHeading" onclick="startInlineHeaderRename()" title="点击行内编辑会话标题"
+            class="text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--content)]/80 px-2 py-1 rounded-lg truncate cursor-pointer">
+            新对话
+          </span>
+          <input id="activeSessionHeadingInput" type="text" maxlength="40"
+            onkeydown="handleHeaderRenameKeydown(event)" onblur="commitInlineHeaderRename()"
+            class="hidden h-7 w-[180px] px-2 rounded-lg border border-[var(--primary)] bg-[var(--card)] text-xs font-medium text-[var(--foreground)]" />
+        </div>
       </div>
 
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto text-xs relative">
@@ -437,6 +442,24 @@
         </div>
       </div>
       <div id="previewModalBody" class="flex-1 overflow-y-auto p-5 text-[13px] leading-relaxed whitespace-pre-wrap text-[var(--foreground)]"></div>
+    </div>
+  </div>
+
+  <!-- 应用内统一样式弹窗（替代原生浏览器 prompt/confirm） -->
+  <div id="chatDialogModal" onclick="if(event.target===this) closeDialogModal()" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden">
+      <div class="px-5 pt-4 pb-2">
+        <div id="dialogModalTitle" class="text-sm font-bold text-[var(--foreground)]">确认操作</div>
+        <div id="dialogModalDesc" class="mt-1 text-xs text-[var(--muted-foreground)] leading-relaxed"></div>
+      </div>
+      <div id="dialogInputWrap" class="hidden px-5 pb-3 pt-1">
+        <input id="dialogModalInput" type="text" maxlength="40" onkeydown="if(event.key==='Enter'){ event.preventDefault(); submitDialogModal(); }"
+          class="w-full h-9 px-3 rounded-xl border border-[var(--border)] bg-[var(--content)] text-xs text-[var(--foreground)] focus:border-[var(--primary)]" />
+      </div>
+      <div class="px-5 pb-4 pt-2 flex items-center justify-end gap-2">
+        <button type="button" onclick="closeDialogModal()" class="btn-secondary h-8 px-3.5 rounded-xl text-xs font-medium cursor-pointer">取消</button>
+        <button id="dialogConfirmBtn" type="button" onclick="submitDialogModal()" class="btn-primary h-8 px-4 rounded-xl text-xs font-semibold cursor-pointer">确定</button>
+      </div>
     </div>
   </div>
 
@@ -987,6 +1010,7 @@
               <div class="flex items-center justify-between gap-1.5">
                 <span class="font-medium text-xs truncate ${active ? "text-[var(--primary)] font-semibold" : "text-[var(--foreground)]"}">${escHtml(s.title || "新对话")}</span>
                 <div class="hidden group-hover:flex items-center gap-0.5 shrink-0" onclick="event.stopPropagation()">
+                  <button type="button" onclick="openRenameSessionDialog('${escHtml(s.id)}', '${escHtml(s.title || "新对话").replace(/'/g, "&#39;")}')" class="p-0.5 rounded hover:bg-[var(--primary-soft)] text-[11px]" title="重命名">✏️</button>
                   <button type="button" onclick="togglePinSession('${escHtml(s.id)}', ${!s.pinned})" class="p-0.5 rounded hover:bg-[var(--primary-soft)] text-[11px]" title="${s.pinned ? "取消置顶" : "置顶"}">${s.pinned ? "📍" : "📌"}</button>
                   <button type="button" onclick="deleteSessionById('${escHtml(s.id)}')" class="p-0.5 rounded hover:text-[var(--danger)] text-[11px]" title="删除">✕</button>
                 </div>
@@ -1060,40 +1084,155 @@
       await loadSessions(false);
     }
 
-    async function renameActiveSession() {
-      if (!activeSessionId) return;
-      const curTitle = activeSessionDetail?.title || "";
-      const next = prompt("输入新的会话标题：", curTitle);
-      if (!next || !next.trim()) return;
-      await fetch(`${API_BASE}/api/chat/sessions/${encodeURIComponent(activeSessionId)}`, {
+    let dialogActionHandler = null;
+
+    function openDialogModal({ title, desc = "", mode = "confirm", defaultValue = "", confirmText = "确定", danger = false, onConfirm }) {
+      const modal = document.getElementById("chatDialogModal");
+      const titleEl = document.getElementById("dialogModalTitle");
+      const descEl = document.getElementById("dialogModalDesc");
+      const inputWrap = document.getElementById("dialogInputWrap");
+      const inputEl = document.getElementById("dialogModalInput");
+      const confirmBtn = document.getElementById("dialogConfirmBtn");
+      if (!modal) return;
+
+      if (titleEl) titleEl.innerText = title || "确认操作";
+      if (descEl) {
+        descEl.innerText = desc || "";
+        descEl.classList.toggle("hidden", !desc);
+      }
+      const isInput = mode === "input";
+      if (inputWrap) inputWrap.classList.toggle("hidden", !isInput);
+      if (inputEl) inputEl.value = isInput ? (defaultValue || "") : "";
+      if (confirmBtn) {
+        confirmBtn.innerText = confirmText || "确定";
+        confirmBtn.className = danger
+          ? "h-8 px-4 rounded-xl text-xs font-semibold cursor-pointer bg-red-600 hover:bg-red-700 text-white"
+          : "btn-primary h-8 px-4 rounded-xl text-xs font-semibold cursor-pointer";
+      }
+      dialogActionHandler = onConfirm || null;
+      modal.classList.remove("hidden");
+      if (isInput && inputEl) {
+        setTimeout(() => { inputEl.focus(); inputEl.select(); }, 20);
+      }
+    }
+
+    function closeDialogModal() {
+      dialogActionHandler = null;
+      document.getElementById("chatDialogModal")?.classList.add("hidden");
+    }
+
+    async function submitDialogModal() {
+      const handler = dialogActionHandler;
+      const val = (document.getElementById("dialogModalInput")?.value || "").trim();
+      closeDialogModal();
+      if (handler) await handler(val);
+    }
+
+    async function applySessionRename(id, nextTitle) {
+      const clean = String(nextTitle || "").trim().slice(0, 40);
+      if (!id || !clean) return;
+      await fetch(`${API_BASE}/api/chat/sessions/${encodeURIComponent(id)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: next.trim() })
+        body: JSON.stringify({ title: clean })
       });
-      if (activeSessionDetail) activeSessionDetail.title = next.trim();
-      const headEl = document.getElementById("activeSessionHeading");
-      if (headEl) headEl.innerText = next.trim();
+      if (id === activeSessionId) {
+        if (activeSessionDetail) activeSessionDetail.title = clean;
+        const headEl = document.getElementById("activeSessionHeading");
+        if (headEl) headEl.innerText = clean;
+      }
       await loadSessions(false);
     }
 
-    async function clearActiveSession() {
-      if (!activeSessionId || !confirm("确定清空当前对话的全部消息？")) return;
-      const res = await fetch(`${API_BASE}/api/chat/sessions/${encodeURIComponent(activeSessionId)}/clear`, { method: "POST" });
-      if (res.ok) {
-        activeSessionDetail = await res.json();
-        await loadSessions(false);
-        renderActiveSession();
+    function startInlineHeaderRename() {
+      if (!activeSessionId) return;
+      const headEl = document.getElementById("activeSessionHeading");
+      const inpEl = document.getElementById("activeSessionHeadingInput");
+      if (!headEl || !inpEl) return;
+      inpEl.value = activeSessionDetail?.title || headEl.innerText || "新对话";
+      headEl.classList.add("hidden");
+      inpEl.classList.remove("hidden");
+      inpEl.focus();
+      inpEl.select();
+    }
+
+    function handleHeaderRenameKeydown(evt) {
+      if (evt.key === "Enter") {
+        evt.preventDefault();
+        evt.target.blur();
+      } else if (evt.key === "Escape") {
+        const inpEl = document.getElementById("activeSessionHeadingInput");
+        if (inpEl) inpEl.dataset.cancelEdit = "1";
+        evt.target.blur();
       }
     }
 
-    async function deleteSessionById(id) {
-      if (!confirm("确定删除该历史会话？")) return;
-      const res = await fetch(`${API_BASE}/api/chat/sessions/${encodeURIComponent(id)}`, { method: "DELETE" });
-      if (res.ok) {
-        const wasActive = id === activeSessionId;
-        if (wasActive) activeSessionId = null;
-        await loadSessions(wasActive);
+    async function commitInlineHeaderRename() {
+      const headEl = document.getElementById("activeSessionHeading");
+      const inpEl = document.getElementById("activeSessionHeadingInput");
+      if (!headEl || !inpEl || inpEl.classList.contains("hidden")) return;
+      const cancelled = inpEl.dataset.cancelEdit === "1";
+      delete inpEl.dataset.cancelEdit;
+      const next = inpEl.value.trim();
+      inpEl.classList.add("hidden");
+      headEl.classList.remove("hidden");
+      if (!cancelled && next && next !== (activeSessionDetail?.title || "")) {
+        await applySessionRename(activeSessionId, next);
       }
+    }
+
+    function openRenameSessionDialog(id, currentTitle) {
+      openDialogModal({
+        title: "重命名历史对话",
+        desc: "请输入新的会话标题（最多 40 字）",
+        mode: "input",
+        defaultValue: currentTitle || "",
+        confirmText: "保存",
+        onConfirm: async (val) => {
+          if (val) await applySessionRename(id, val);
+        }
+      });
+    }
+
+    function clearActiveSession() {
+      if (!activeSessionId) return;
+      openDialogModal({
+        title: "清空当前对话",
+        desc: "确定清空当前会话内的全部消息记录吗？此操作无法撤销。",
+        mode: "confirm",
+        confirmText: "确认清空",
+        danger: true,
+        onConfirm: async () => {
+          const res = await fetch(`${API_BASE}/api/chat/sessions/${encodeURIComponent(activeSessionId)}/clear`, { method: "POST" });
+          if (res.ok) {
+            activeSessionDetail = await res.json();
+            await loadSessions(false);
+            renderActiveSession();
+            showToast("已清空当前会话消息");
+          }
+        }
+      });
+    }
+
+    function deleteSessionById(id) {
+      const sess = sessionsCache.find(s => s.id === id);
+      const label = sess?.title ? `「${sess.title}」` : "该历史会话";
+      openDialogModal({
+        title: "删除历史会话",
+        desc: `确定永久删除 ${label} 吗？删除后聊天记录将无法恢复。`,
+        mode: "confirm",
+        confirmText: "删除会话",
+        danger: true,
+        onConfirm: async () => {
+          const res = await fetch(`${API_BASE}/api/chat/sessions/${encodeURIComponent(id)}`, { method: "DELETE" });
+          if (res.ok) {
+            const wasActive = id === activeSessionId;
+            if (wasActive) activeSessionId = null;
+            await loadSessions(wasActive);
+            showToast("已删除会话");
+          }
+        }
+      });
     }
 
     /* ===== DeepSeek 风格思考折叠块、来源条与消息流渲染 ===== */
@@ -1695,6 +1834,7 @@
     document.addEventListener("keydown", e => {
       if (e.key === "Escape") {
         closePreviewModal();
+        closeDialogModal();
         document.getElementById("modelPopover")?.classList.add("hidden");
       }
     });
