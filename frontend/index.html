@@ -150,7 +150,7 @@
       <nav class="inline-flex p-0.5 rounded-lg bg-[var(--content)] border border-[var(--border)] text-xs gap-0.5 min-w-0 max-w-full overflow-x-auto scrollbar-none">
         <a href="/" class="seg-active px-2.5 sm:px-3 py-1 rounded-md whitespace-nowrap shrink-0">创作工作台</a>
         <a href="/official-watch" class="seg-idle px-2.5 sm:px-3 py-1 rounded-md whitespace-nowrap shrink-0">官网文章转写</a>
-        <a href="/chat" target="_blank" rel="noopener" onclick="publishWorkbenchSnapshot()" class="seg-idle px-2.5 sm:px-3 py-1 rounded-md whitespace-nowrap shrink-0">AI 对话</a>
+        <a href="/chat?from=workbench" onclick="publishWorkbenchSnapshot(true)" class="seg-idle px-2.5 sm:px-3 py-1 rounded-md whitespace-nowrap shrink-0">AI 对话</a>
       </nav>
     </div>
 
@@ -862,12 +862,12 @@
     </div>
   </div>
 
-  <!-- 底部悬浮 AI 对话找料入口（点击新开对话页） -->
-  <button id="floatingAiChatBtn" type="button" onclick="openAiChatPage()" title="打开 AI 对话找料与工作台联动页面"
+  <!-- 底部悬浮 AI 对话找料入口（同标签页切换至对话页） -->
+  <button id="floatingAiChatBtn" type="button" onclick="openAiChatPage()" title="进入 AI 对话找料与工作台联动页面"
     class="btn-primary fixed bottom-5 right-5 z-30 h-11 px-4 rounded-full shadow-xl flex items-center gap-2 text-xs font-bold cursor-pointer whitespace-nowrap">
     <span>💬</span>
     <span>AI 对话找料</span>
-    <span class="opacity-80 text-[11px]">↗</span>
+    <span class="opacity-80 text-[11px]">→</span>
   </button>
 
   <!-- 全局 Toast -->
@@ -3331,7 +3331,7 @@
     const wbChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("zhixie_workbench_channel") : null;
     let lastHandledChatHandoffTs = 0;
 
-    function publishWorkbenchSnapshot() {
+    function publishWorkbenchSnapshot(saveDraftForReturn = false) {
       const payload = {
         title: currentParsedData?.title || "",
         content: (currentParsedData?.content || "").slice(0, 3200),
@@ -3343,13 +3343,91 @@
       };
       try {
         localStorage.setItem("zhixie_workbench_snapshot", JSON.stringify(payload));
+        if (saveDraftForReturn && (currentParsedData?.content || currentRewrittenData?.content)) {
+          sessionStorage.setItem("zhixie_workbench_draft_v1", JSON.stringify({
+            parsedData: {
+              title: currentParsedData?.title || "",
+              content: (currentParsedData?.content || "").slice(0, 20000),
+              images: Array.isArray(currentParsedData?.images) ? currentParsedData.images.slice(0, 12) : [],
+              url: currentParsedData?.url || ""
+            },
+            rewrittenData: currentRewrittenData?.content ? {
+              titles: Array.isArray(currentRewrittenData.titles) ? currentRewrittenData.titles : [],
+              selectedTitle: currentRewrittenData.selectedTitle || "",
+              content: (currentRewrittenData.content || "").slice(0, 24000),
+              summary: currentRewrittenData.summary || "",
+              tags: Array.isArray(currentRewrittenData.tags) ? currentRewrittenData.tags : [],
+              wordCount: currentRewrittenData.wordCount || 0,
+              contentType: currentRewrittenData.contentType || currentContentType
+            } : null,
+            auditData: currentAuditData || null,
+            sourceUrl: getActiveSourceUrl(),
+            scene: getSelectedScene(),
+            ts: Date.now()
+          }));
+        }
       } catch (e) {}
       if (wbChannel) wbChannel.postMessage({ type: "workbench_snapshot", payload });
     }
 
+    function restoreWorkbenchDraftFromSession() {
+      let raw = "";
+      try {
+        raw = sessionStorage.getItem("zhixie_workbench_draft_v1") || "";
+      } catch (e) {}
+      if (!raw) return;
+      try {
+        const draft = JSON.parse(raw);
+        if (!draft || (draft.ts && Date.now() - draft.ts > 4 * 3600 * 1000)) return;
+        const parsed = draft.parsedData;
+        if (parsed && (parsed.title || parsed.content)) {
+          currentParsedData = {
+            title: parsed.title || "",
+            content: parsed.content || "",
+            images: Array.isArray(parsed.images) ? parsed.images : [],
+            url: parsed.url || draft.sourceUrl || ""
+          };
+          const urlEl = document.getElementById("articleUrl");
+          if (urlEl && (draft.sourceUrl || parsed.url)) urlEl.value = draft.sourceUrl || parsed.url || "";
+          syncOriginalRefFromParsed(true);
+          const infoBox = document.getElementById("parsedInfoBox");
+          if (infoBox) {
+            infoBox.classList.remove("hidden");
+            document.getElementById("parsedTitle").innerText = currentParsedData.title || "已恢复素材";
+            document.getElementById("parsedSnippet").innerText = (currentParsedData.content || "").slice(0, 140) + ((currentParsedData.content || "").length > 140 ? "..." : "");
+            document.getElementById("parsedMeta").innerText = `${(currentParsedData.content || "").length}字 · 已恢复上下文`;
+          }
+          if (draft.scene && typeof switchScene === "function") switchScene(draft.scene);
+        }
+        const rw = draft.rewrittenData;
+        if (rw && rw.content) {
+          currentContentType = rw.contentType || currentContentType;
+          currentRewrittenData = rw;
+          const isMicro = currentContentType === "micro_headline";
+          selectContentType(currentContentType);
+          document.getElementById("packagingCard")?.classList.toggle("hidden", isMicro);
+          document.getElementById("titleListWrap")?.classList.toggle("hidden", isMicro);
+          document.getElementById("currentArticleTitle")?.classList.toggle("hidden", isMicro);
+          document.getElementById("readTime")?.classList.toggle("hidden", isMicro);
+          if (!isMicro) {
+            renderPackaging(rw.summary || "", rw.tags || []);
+            renderTitles(rw.titles || [rw.selectedTitle || "未命名草稿"]);
+          }
+          const readMins = Math.max(1, Math.round((rw.content.length || 300) / 400));
+          renderArticle(isMicro ? "微头条" : (rw.selectedTitle || ""), rw.content, rw.wordCount || rw.content.length, readMins);
+          if (draft.auditData) {
+            currentAuditData = draft.auditData;
+            renderAudit(draft.auditData);
+          }
+          markProgressComplete(`已恢复草稿 · 字数 ${rw.wordCount || rw.content.length}`);
+          updateInsertImagesButtonState();
+        }
+      } catch (e) {}
+    }
+
     function openAiChatPage() {
-      publishWorkbenchSnapshot();
-      window.open("/chat?from=workbench", "zhixie_chat");
+      publishWorkbenchSnapshot(true);
+      window.location.href = "/chat?from=workbench";
     }
 
     async function executeChatImportUrl(url, autoRewrite = false) {
@@ -3414,13 +3492,18 @@
       const importUrl = qp.get("import_url");
       const autoRewrite = qp.get("auto_rewrite") === "1";
       const hasHandoff = qp.get("handoff") === "1";
+      const hasWatchItem = Boolean(qp.get("watch_item"));
       if (importUrl) {
+        try { sessionStorage.removeItem("zhixie_workbench_draft_v1"); } catch (e) {}
         setTimeout(() => executeChatImportUrl(importUrl, autoRewrite), 250);
       } else if (hasHandoff) {
         try {
+          sessionStorage.removeItem("zhixie_workbench_draft_v1");
           const raw = localStorage.getItem("zhixie_pending_handoff");
           if (raw) handleIncomingChatHandoff(JSON.parse(raw));
         } catch (err) {}
+      } else if (!hasWatchItem && (document.referrer || "").includes("/chat")) {
+        restoreWorkbenchDraftFromSession();
       }
 
       const searchInput = document.getElementById("hotspotSearchInput");

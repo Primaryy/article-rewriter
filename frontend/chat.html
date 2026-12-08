@@ -126,8 +126,8 @@
         <option value="general">📄 通用编辑助手</option>
       </select>
       <button type="button" onclick="focusOrOpenWorkbench()" class="btn-secondary h-8 px-3 rounded-lg font-medium flex items-center gap-1 cursor-pointer whitespace-nowrap">
+        <span>←</span>
         <span>返回工作台</span>
-        <span>↗</span>
       </button>
     </div>
   </header>
@@ -396,12 +396,11 @@
       const hasOpenWb = await pingOpenWorkbench();
       if (hasOpenWb && wbChannel) {
         wbChannel.postMessage(payload);
-        showToast(autoRewrite ? "✅ 已推送至工作台，正在直接抓取并转写..." : "✅ 已推送至已打开的工作台，正在自动抓取...");
+        showToast(autoRewrite ? "✅ 已推送至工作台，正在直接抓取并转写..." : "✅ 已推送至工作台，正在自动抓取...");
         return;
       }
       const targetUrl = `/?import_url=${encodeURIComponent(cleanUrl)}&import_title=${encodeURIComponent(title || "")}${autoRewrite ? "&auto_rewrite=1" : ""}`;
-      window.open(targetUrl, "zhixie_workbench");
-      showToast("已打开工作台并开始抓取该链接");
+      window.location.href = targetUrl;
     }
 
     async function pushTextToWorkbench(title, content) {
@@ -417,13 +416,11 @@
         showToast("✅ 已将回复内容导入到工作台素材框");
         return;
       }
-      window.open("/?handoff=1", "zhixie_workbench");
-      showToast("已打开工作台并导入该文本素材");
+      window.location.href = "/?handoff=1";
     }
 
     function focusOrOpenWorkbench() {
-      const w = window.open("/", "zhixie_workbench");
-      if (w) w.focus();
+      window.location.href = "/";
     }
 
     async function previewLinkContent(url, title = "") {
