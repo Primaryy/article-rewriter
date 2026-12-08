@@ -17,7 +17,7 @@ from ..config import IMAGES_DIR
 # 官方权威机构/信源定义（严格作为媒体发布者、电讯开篇或官方账号，严禁正文随口提及算权威）
 OFFICIAL_PUBLISHERS = [
     "新华社", "新华网", "人民日报", "人民网", "央视新闻", "央视网", "新闻联播",
-    "中央广播电视总台", "求是", "学习时报", "光明日报", "经济日报", "中国新闻社", "中新社", "中新网",
+    "中央广播电视总台", "求是", "学习时报", "光明日报", "光明网", "经济日报", "中国新闻社", "中新社", "中新网",
     "国务院客户端", "中国政府网", "外交部发言人办公室", "最高人民检察院", "最高人民法院",
     "新华社第一观察", "人民日报客户端", "央视财经", "中国青年报"
 ]
@@ -373,14 +373,14 @@ class ArticleScraper:
         # 3. 检查正文开篇标准电头（只有真正的官媒通稿才具备开篇电头，自媒体转述不具备）
         first_300 = clean_content[:300]
         wire_match = re.search(
-            r"^(?:【|\(|（)?(新华社|人民日报|央视新闻|经济日报|光明日报|中新社|中新网)(?:电|讯|北京电|客户端)?(?:】|\)|）)",
+            r"^(?:【|\(|（)?(新华社|人民日报|央视新闻|经济日报|光明日报|光明网|中新社|中新网)(?:电|讯|北京电|客户端)?(?:】|\)|）)",
             first_300
         )
         if wire_match:
             src = wire_match.group(1)
             return True, src, f"正文开篇具备【{src}】标准官方电头通稿"
 
-        wire_lead = re.search(r"^据(新华社|人民日报|央视新闻|中央广播电视总台|中国政府网)", first_300)
+        wire_lead = re.search(r"^据(新华社|人民日报|央视新闻|光明网|光明日报|中央广播电视总台|中国政府网)", first_300)
         if wire_lead:
             src = wire_lead.group(1)
             return True, src, f"正文开篇以【据{src}】权威官方消息为事实依据"
@@ -529,6 +529,12 @@ class ArticleScraper:
 
         if not content:
             raise Exception(junk_reason or "未能成功解析该链接的内容，请检查链接有效性或直接手动粘贴正文。")
+
+        title = re.sub(
+            r"\s*[-—|_：:]\s*(?:光明网|新华网|人民网|央视网|央视新闻|中国新闻网|求是网)$",
+            "",
+            title or "",
+        ).strip() or title
 
         # 图片防盗链并发下载并转存本地
         content, local_images = await self._localize_images(content, url)

@@ -90,9 +90,9 @@ SITEMAP_SOURCES = (
     {
         "name": "光明网",
         "sitemap_url": "https://news.gmw.cn/baidu_news.xml",
-        "max_articles": 24,
+        "max_articles": 40,
         "request_delay_seconds": 0,
-        "min_interval_seconds": 600,
+        "min_interval_seconds": 300,
     },
     {
         "name": "人民网",

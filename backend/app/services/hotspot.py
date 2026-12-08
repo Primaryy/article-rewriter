@@ -3,9 +3,11 @@ import re
 import json
 import asyncio
 import datetime
+import hashlib
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import List, Dict, Any, Optional
-from urllib.parse import quote, urlparse
+from urllib.parse import quote, urljoin, urlparse
 import httpx
 from bs4 import BeautifulSoup
 
@@ -436,6 +438,156 @@ class HotspotService:
             ))
         return items
 
+    async def fetch_gmw_articles(self, client: httpx.AsyncClient) -> List[HotspotItem]:
+        """直接抓取光明网（新闻中心 / 科技 / 科普 / 百度新闻XML）最新图文报道"""
+        listing_sources = (
+            ("https://news.gmw.cn/", "news_political", "光明要闻"),
+            ("https://tech.gmw.cn/", "news_tech", "光明科技"),
+            ("https://kepu.gmw.cn/", "news_tech", "光明科普"),
+        )
+        article_url_re = re.compile(
+            r"^https?://([a-z0-9-]+\.)?gmw\.cn/(?:[a-z0-9-]+/)*(20\d{2})-(\d{2})/(\d{2})/content_\d+\.htm",
+            re.I,
+        )
+        now_dt = datetime.datetime.now(tz=BEIJING_TZ)
+        cutoff = now_dt - datetime.timedelta(days=5)
+
+        listing_coros = [client.get(u, headers=self.headers, timeout=8, follow_redirects=True) for u, _, _ in listing_sources]
+        xml_coro = client.get("https://news.gmw.cn/baidu_news.xml", headers=self.headers, timeout=8, follow_redirects=True)
+        fetched = await asyncio.gather(*listing_coros, xml_coro, return_exceptions=True)
+
+        lastmod_map: Dict[str, tuple[int, str]] = {}
+        xml_entries: List[tuple[str, int, str]] = []
+        xml_resp = fetched[-1]
+        if isinstance(xml_resp, httpx.Response) and xml_resp.status_code == 200:
+            try:
+                root = ET.fromstring(xml_resp.content[:2_000_000])
+                for node in root:
+                    if node.tag.rsplit("}", 1)[-1].lower() != "url":
+                        continue
+                    loc = next((c.text.strip() for c in node if c.tag.rsplit("}", 1)[-1].lower() == "loc" and c.text), "")
+                    mod = next((c.text.strip() for c in node if c.tag.rsplit("}", 1)[-1].lower() == "lastmod" and c.text), "")
+                    if loc.startswith("http://"):
+                        loc = "https://" + loc[len("http://"):]
+                    if not article_url_re.match(loc):
+                        continue
+                    pub_ts, pub_at = self._format_pub_ts(mod)
+                    lastmod_map[loc] = (pub_ts, pub_at)
+                    xml_entries.append((loc, pub_ts, pub_at))
+            except Exception as e:
+                print(f"Parse gmw baidu_news.xml error: {e}")
+
+        seen_urls: set[str] = set()
+        candidates: List[Dict[str, Any]] = []
+        for (base_url, default_cat, default_label), resp in zip(listing_sources, fetched[:-1]):
+            if not isinstance(resp, httpx.Response) or resp.status_code != 200:
+                continue
+            html_txt = resp.content.decode("utf-8", errors="replace")[:1_500_000]
+            soup = BeautifulSoup(html_txt, "html.parser")
+            for a in soup.find_all("a", href=True):
+                art_url = urljoin(str(resp.url), a["href"].strip())
+                if art_url.startswith("http://"):
+                    art_url = "https://" + art_url[len("http://"):]
+                m = article_url_re.match(art_url)
+                if not m or art_url in seen_urls:
+                    continue
+                title = re.sub(r"\s+", " ", a.get_text(" ", strip=True)).strip()
+                if len(title) < 8:
+                    continue
+                yr, mo, dy = int(m.group(2)), int(m.group(3)), int(m.group(4))
+                try:
+                    day_dt = datetime.datetime(yr, mo, dy, 8, 0, tzinfo=BEIJING_TZ)
+                except ValueError:
+                    continue
+                if day_dt < cutoff:
+                    continue
+                pub_ts, pub_at = lastmod_map.get(art_url) or (int(day_dt.timestamp()), day_dt.strftime("%Y-%m-%d"))
+                seen_urls.add(art_url)
+                candidates.append({
+                    "title": title,
+                    "url": art_url,
+                    "pub_ts": pub_ts,
+                    "pub_at": pub_at,
+                    "default_cat": default_cat,
+                    "default_label": default_label,
+                })
+
+        # 补充 baidu_news.xml 中当日最新尚未上首页的报道（最多并发 10 条轻量抓取标题）
+        extra_xml = [(u, pts, pat) for u, pts, pat in xml_entries if u not in seen_urls][:10]
+        if extra_xml:
+            sem = asyncio.Semaphore(6)
+
+            async def fetch_xml_title(entry_url: str, pts: int, pat: str) -> Optional[Dict[str, Any]]:
+                async with sem:
+                    try:
+                        r = await client.get(entry_url, headers=self.headers, timeout=4.5, follow_redirects=True)
+                        if r.status_code != 200:
+                            return None
+                        txt = r.content.decode("utf-8", errors="replace")[:250_000]
+                        sp = BeautifulSoup(txt, "html.parser")
+                        og = sp.find("meta", property="og:title")
+                        h1 = sp.find("h1")
+                        t = (og.get("content", "") if og else "") or (h1.get_text(" ", strip=True) if h1 else "") or (sp.title.get_text(" ", strip=True) if sp.title else "")
+                        t = re.sub(r"\s*[-—|_：:]\s*光明网$", "", re.sub(r"\s+", " ", t).strip()).strip()
+                        if len(t) < 6:
+                            return None
+                        return {
+                            "title": t,
+                            "url": entry_url,
+                            "pub_ts": pts,
+                            "pub_at": pat,
+                            "default_cat": "news_political",
+                            "default_label": "光明要闻",
+                        }
+                    except Exception:
+                        return None
+
+            extra_res = await asyncio.gather(*(fetch_xml_title(u, pts, pat) for u, pts, pat in extra_xml), return_exceptions=True)
+            for res in extra_res:
+                if isinstance(res, dict) and res["url"] not in seen_urls:
+                    seen_urls.add(res["url"])
+                    candidates.append(res)
+
+        candidates.sort(key=lambda x: x["pub_ts"], reverse=True)
+        items: List[HotspotItem] = []
+        for rank, c in enumerate(candidates[:40], 1):
+            title = c["title"]
+            art_url = c["url"]
+            host = (urlparse(art_url).hostname or "").lower()
+            is_tech = (
+                host.startswith(("tech.", "kepu.", "it.", "digital."))
+                or c["default_cat"] == "news_tech"
+                or bool(HARDTECH_KEYWORDS_RE.search(title))
+            )
+            cat_code = "news_tech" if is_tech else c["default_cat"]
+            cat_label = "硬核科技" if is_tech else c["default_label"]
+            aid = hashlib.md5(art_url.encode("utf-8")).hexdigest()[:12]
+            items.append(HotspotItem(
+                id=f"gmw_{aid}",
+                title=title,
+                source="光明网",
+                platform="gmw",
+                platform_name="光明网",
+                platform_icon="🔆",
+                rank=rank,
+                category=cat_code,
+                category_label=cat_label,
+                hot_value="权威精选",
+                comments_count=0,
+                read_count_est="",
+                abstract="",
+                article_url=art_url,
+                is_official=True,
+                official_reason="匹配官方权威站点域名 (gmw.cn)",
+                badge_type="official",
+                content_type="article",
+                is_video=False,
+                created_at=now_dt.strftime("%Y-%m-%d %H:%M"),
+                published_at=c["pub_at"],
+                published_ts=c["pub_ts"],
+            ))
+        return items
+
     async def fetch_tophub_platforms(self, client: httpx.AsyncClient) -> List[HotspotItem]:
         """抓取 TopHub (今日热榜) 聚合的各大平台全网热榜 (微博、知乎、微信、百度、36氪、虎嗅网等)"""
         items = []
@@ -559,6 +711,7 @@ class HotspotService:
         all_icon = "🔥" if normalized_kind == "topics" else ("📄" if (normalized_kind == "articles" or only_articles) else "🌐")
         opts = [
             PlatformOption(id="all", name=all_label, icon=all_icon, count=total_cnt),
+            PlatformOption(id="gmw", name="光明网", icon="🔆", count=p_counts.get("gmw", 0)),
             PlatformOption(id="toutiao", name="今日头条", icon="🔴", count=p_counts.get("toutiao", 0)),
             PlatformOption(id="weixin", name="微信公众号", icon="🟢", count=p_counts.get("weixin", 0)),
             PlatformOption(id="zhihu", name="知乎", icon="🔵", count=p_counts.get("zhihu", 0)),
@@ -576,13 +729,14 @@ class HotspotService:
         return [o for o in opts if o.id == "all" or o.count > 0]
 
     async def refresh_all_hotspots(self) -> HotspotListResponse:
-        """并发刷新 TopHub、NewsNow 与头条原生文章/热榜。"""
+        """并发刷新 TopHub、NewsNow、光明网与头条原生文章/热榜。"""
         async with httpx.AsyncClient(timeout=14) as client:
             tt_art_task = self.fetch_toutiao_articles(client)
             board_task = self.fetch_hot_board(client)
             newsnow_task = self.fetch_newsnow(client)
             tophub_task = self.fetch_tophub_platforms(client)
-            results = await asyncio.gather(newsnow_task, tt_art_task, board_task, tophub_task, return_exceptions=True)
+            gmw_task = self.fetch_gmw_articles(client)
+            results = await asyncio.gather(tt_art_task, board_task, newsnow_task, tophub_task, gmw_task, return_exceptions=True)
 
         all_items = []
         seen_titles = set()
@@ -605,8 +759,8 @@ class HotspotService:
             "success": True,
             "total": len(all_items),
             "updated_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            # Version 7 adds IT之家/华尔街见闻 hard-tech & industrial feeds.
-            "cache_version": 7,
+            # Version 8 adds direct 光明网 (gmw) authoritative & hard-tech feed.
+            "cache_version": 8,
             "only_articles": True,
             "platforms": [p.model_dump() for p in platforms],
             "categories": categories,
@@ -646,7 +800,7 @@ class HotspotService:
                     updated_at_str = data.get("updated_at", "")
                     if updated_at_str:
                         updated_time = datetime.datetime.strptime(updated_at_str, "%Y-%m-%d %H:%M:%S")
-                        if data.get("cache_version") == 7 and (datetime.datetime.now() - updated_time).total_seconds() < 900:
+                        if data.get("cache_version") == 8 and (datetime.datetime.now() - updated_time).total_seconds() < 900:
                             items = [HotspotItem(**item) for item in data.get("items", [])]
             except Exception as e:
                 print(f"Read cache error: {e}")

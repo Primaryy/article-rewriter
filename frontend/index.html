@@ -1829,7 +1829,7 @@
         return;
       }
 
-      const wireLead = c.slice(0, 300).match(/^\s*(?:【|\(|（)?(新华社|人民日报|央视新闻|经济日报|光明日报|中新社|中新网)(?:电|讯|北京电|客户端)?(?:】|\)|）)/);
+      const wireLead = c.slice(0, 300).match(/^\s*(?:【|\(|（)?(新华社|人民日报|央视新闻|经济日报|光明日报|光明网|中新社|中新网)(?:电|讯|北京电|客户端)?(?:】|\)|）)/);
       const officialReportLead = c.slice(0, 300).match(/^\s*据(新华社|人民日报|央视新闻|中央广播电视总台|中国政府网)/);
       const foundKw = wireLead?.[1] || officialReportLead?.[1];
       updateDetectionBadge(Boolean(foundKw), foundKw || "大众媒体", "", false);
@@ -2703,6 +2703,7 @@
 
     const ARTICLE_MODE_PLATFORMS = [
       { id: "all", name: "全网", icon: "📄" },
+      { id: "gmw", name: "光明网", icon: "🔆" },
       { id: "ithome", name: "IT之家", icon: "🖥️" },
       { id: "36kr", name: "36氪", icon: "⚡" },
       { id: "huxiu", name: "虎嗅", icon: "🐯" },
