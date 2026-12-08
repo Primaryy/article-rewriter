@@ -136,25 +136,25 @@
 <body class="text-[var(--foreground)] antialiased min-h-screen lg:h-screen lg:overflow-hidden flex flex-col">
 
   <!-- 顶部导航栏（云青玉 × 统一松石青） -->
-  <header class="h-[52px] border-b border-[var(--border)] bg-[var(--card)]/90 backdrop-blur-md px-4 flex items-center justify-between gap-3 shrink-0 z-30">
-    <div class="flex items-center gap-3 min-w-0">
+  <header class="min-h-[52px] md:h-[52px] border-b border-[var(--border)] bg-[var(--card)]/90 backdrop-blur-md px-3 sm:px-4 py-1.5 md:py-0 flex flex-wrap md:flex-nowrap items-center justify-between gap-2 md:gap-3 shrink-0 z-30">
+    <div class="flex items-center gap-2 sm:gap-3 min-w-0 max-w-full">
       <button id="toggleSidebarBtn" type="button" onclick="toggleSourceSidebar()" title="展开/收起左侧选材栏"
         class="btn-secondary h-8 w-8 rounded-lg flex items-center justify-center text-xs cursor-pointer shrink-0">
         ☰
       </button>
       <div class="flex items-center gap-2 shrink-0">
         <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-teal-500 to-teal-700 text-white shadow-sm flex items-center justify-center font-extrabold text-sm">头</div>
-        <span class="text-sm font-bold tracking-tight whitespace-nowrap">智写头条</span>
+        <span class="hidden sm:inline text-sm font-bold tracking-tight whitespace-nowrap">智写头条</span>
       </div>
       <!-- 统一页面切换：创作工作台 / 官网文章转写 / AI 对话 -->
-      <nav class="inline-flex p-0.5 rounded-lg bg-[var(--content)] border border-[var(--border)] text-xs gap-0.5 shrink-0">
-        <a href="/" class="seg-active px-3 py-1 rounded-md whitespace-nowrap">创作工作台</a>
-        <a href="/official-watch" class="seg-idle px-3 py-1 rounded-md whitespace-nowrap">官网文章转写</a>
-        <a href="/chat" target="_blank" rel="noopener" onclick="publishWorkbenchSnapshot()" class="seg-idle px-3 py-1 rounded-md whitespace-nowrap">AI 对话</a>
+      <nav class="inline-flex p-0.5 rounded-lg bg-[var(--content)] border border-[var(--border)] text-xs gap-0.5 min-w-0 max-w-full overflow-x-auto scrollbar-none">
+        <a href="/" class="seg-active px-2.5 sm:px-3 py-1 rounded-md whitespace-nowrap shrink-0">创作工作台</a>
+        <a href="/official-watch" class="seg-idle px-2.5 sm:px-3 py-1 rounded-md whitespace-nowrap shrink-0">官网文章转写</a>
+        <a href="/chat" target="_blank" rel="noopener" onclick="publishWorkbenchSnapshot()" class="seg-idle px-2.5 sm:px-3 py-1 rounded-md whitespace-nowrap shrink-0">AI 对话</a>
       </nav>
     </div>
 
-    <div class="flex items-center gap-2 shrink-0">
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto">
       <div class="hidden xl:flex items-center gap-2 px-2.5 py-1 rounded-full bg-[var(--primary-soft)]/75 border border-[var(--border)] text-xs text-[var(--muted-foreground)] whitespace-nowrap">
         <span id="cfgStatusDot" class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
         <span id="topBaseUrl" class="font-medium text-[var(--primary)]">未配置</span>
@@ -212,7 +212,7 @@
         </div>
 
         <!-- 平台/官媒来源筛选（自动换行防截断） -->
-        <div id="hotspotPlatformContainer" class="flex flex-wrap items-center gap-1 max-h-[84px] overflow-y-auto text-[11px]"></div>
+        <div id="hotspotPlatformContainer" class="flex flex-wrap items-center gap-1 max-h-[124px] overflow-y-auto py-0.5 text-[11px]"></div>
 
         <!-- 分类快速筛选（自动换行防截断） -->
         <div id="hotspotFilterArea" class="flex flex-wrap items-center gap-1 text-[11px]">
