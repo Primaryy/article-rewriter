@@ -1,7 +1,104 @@
 import httpx
 import json
-from typing import List, Dict, Any, Optional, Tuple
+import re
+from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
 from ..config import load_config
+
+
+REASONING_MODEL_PATTERNS = (
+    "reasoner",
+    "deepseek-r1",
+    "/r1",
+    "-r1",
+    "qwq",
+    "thinking",
+    "o1-",
+    "o3-",
+    "o4-",
+)
+
+
+def is_native_reasoning_model(model_name: str) -> bool:
+    """判断模型标识是否为原生输出思考链（reasoning_content）的推理模型。"""
+    m = (model_name or "").strip().lower()
+    if not m:
+        return False
+    if m in ("o1", "o3", "o4", "r1"):
+        return True
+    return any(tok in m for tok in REASONING_MODEL_PATTERNS)
+
+
+class ThinkStreamParser:
+    """流式解析文本中的 `<think>...</think>` 思考过程，零标签泄漏切分 reasoning 与 content。"""
+
+    def __init__(self) -> None:
+        self._buf: str = ""
+        self._in_think: bool = False
+        self._strip_leading_nl: bool = False
+
+    def feed(self, chunk: str) -> List[Dict[str, str]]:
+        if not chunk:
+            return []
+        self._buf += chunk
+        events: List[Dict[str, str]] = []
+
+        while self._buf:
+            if self._strip_leading_nl:
+                self._buf = self._buf.lstrip("\r\n")
+                if not self._buf:
+                    break
+                self._strip_leading_nl = False
+
+            tag = "</think>" if self._in_think else "<think>"
+            ev_type = "reasoning" if self._in_think else "content"
+
+            lt_idx = self._buf.find("<")
+            if lt_idx == -1:
+                events.append({"type": ev_type, "delta": self._buf})
+                self._buf = ""
+                break
+
+            if lt_idx > 0:
+                events.append({"type": ev_type, "delta": self._buf[:lt_idx]})
+                self._buf = self._buf[lt_idx:]
+
+            rem_lower = self._buf.lower()
+            if rem_lower.startswith(tag):
+                self._buf = self._buf[len(tag):]
+                self._in_think = not self._in_think
+                self._strip_leading_nl = True
+                continue
+
+            if len(self._buf) < len(tag) and tag.startswith(rem_lower):
+                # 可能是跨分片的半截标签（如 "<th" 或 "</thi"），暂存等待下一片
+                break
+
+            # 普通 '<' 字符，并非 <think>/<\/think> 标签
+            events.append({"type": ev_type, "delta": self._buf[0]})
+            self._buf = self._buf[1:]
+
+        return events
+
+    def flush(self) -> List[Dict[str, str]]:
+        if not self._buf:
+            return []
+        ev_type = "reasoning" if self._in_think else "content"
+        out = [{"type": ev_type, "delta": self._buf}]
+        self._buf = ""
+        return out
+
+
+def split_think_tags(text: str) -> Tuple[str, str]:
+    """将完整文本中的 `<think>...</think>` 抽离为 `(reasoning, clean_content)`。"""
+    if not text:
+        return "", ""
+    parser = ThinkStreamParser()
+    parts = parser.feed(text) + parser.flush()
+    r_chunks = [p["delta"] for p in parts if p["type"] == "reasoning"]
+    c_chunks = [p["delta"] for p in parts if p["type"] == "content"]
+    reasoning = "".join(r_chunks).strip()
+    content = re.sub(r"^\s+", "", "".join(c_chunks)) if r_chunks else "".join(c_chunks)
+    return reasoning, content
 
 
 def normalize_base_url(url: str) -> str:
@@ -87,6 +184,138 @@ class LLMClient:
                 raise Exception(f"无法连接到中转站地址: {base_url}，请检查网络连接或地址配置。")
             except httpx.TimeoutException:
                 raise Exception("请求大模型接口超时，建议选用响应速度更快的模型或稍后重试。")
+
+    async def stream_chat_completion(
+        self,
+        messages: List[Dict[str, str]],
+        model: Optional[str] = None,
+        temperature: float = 0.6,
+        reasoning_effort: Optional[str] = None,
+        timeout: float = 120.0,
+    ) -> AsyncIterator[Dict[str, str]]:
+        """
+        流式调用 OpenAI 兼容 `/v1/chat/completions`，统一输出：
+        `{"type": "reasoning" | "content", "delta": str}`
+        同时兼容原生 `delta.reasoning_content` 与 `<think>...</think>` 思维链标签。
+        """
+        cfg = load_config()
+        base_url = normalize_base_url(cfg.base_url)
+        api_key = cfg.api_key
+        target_model = (model or cfg.text_model or "deepseek-chat").strip()
+
+        if not api_key:
+            raise Exception("尚未配置 API Key，请先在右上角或工作台【API 设置】中填入您的 Key 与 Base URL。")
+
+        endpoint = f"{base_url}/chat/completions"
+        base_payload: Dict[str, Any] = {
+            "model": target_model,
+            "messages": messages,
+            "stream": True,
+        }
+        # DeepSeek-R1/o1 等原生推理模型部分中转站不支持自定义 temperature，常规模型正常传
+        if not is_native_reasoning_model(target_model):
+            base_payload["temperature"] = temperature
+
+        use_effort = bool(reasoning_effort and is_native_reasoning_model(target_model))
+        req_timeout = httpx.Timeout(connect=20.0, read=timeout, write=30.0, pool=20.0)
+
+        for attempt in range(2):
+            payload = dict(base_payload)
+            if use_effort and attempt == 0:
+                payload["reasoning_effort"] = reasoning_effort
+
+            parser = ThinkStreamParser()
+            try:
+                async with httpx.AsyncClient(timeout=req_timeout) as client:
+                    async with client.stream(
+                        "POST",
+                        endpoint,
+                        headers=self.get_headers(api_key),
+                        json=payload,
+                    ) as resp:
+                        content_type = resp.headers.get("content-type", "")
+                        if "text/html" in content_type:
+                            raise Exception(
+                                f"中转站返回了网页 HTML 而非流式 JSON（状态码 {resp.status_code}），请核对接口地址：{base_url}"
+                            )
+
+                        if resp.status_code != 200:
+                            err_bytes = await resp.aread()
+                            err_raw = err_bytes.decode("utf-8", errors="replace")
+                            err_msg = err_raw
+                            try:
+                                err_json = json.loads(err_raw)
+                                err_msg = err_json.get("error", {}).get("message", err_raw)
+                            except Exception:
+                                pass
+                            if (
+                                attempt == 0
+                                and use_effort
+                                and resp.status_code == 400
+                                and "reasoning_effort" in err_msg.lower()
+                            ):
+                                use_effort = False
+                                continue
+                            raise Exception(f"大模型流式接口报错 ({resp.status_code}): {err_msg}")
+
+                        # 兼容部分不返回 SSE 而直接吐完整 JSON 的中转站
+                        if "application/json" in content_type and "text/event-stream" not in content_type:
+                            full_bytes = await resp.aread()
+                            data = json.loads(full_bytes.decode("utf-8", errors="replace"))
+                            msg_obj = ((data.get("choices") or [{}])[0]).get("message") or {}
+                            native_r = msg_obj.get("reasoning_content") or msg_obj.get("reasoning") or ""
+                            if native_r:
+                                yield {"type": "reasoning", "delta": str(native_r)}
+                            r_parsed, c_parsed = split_think_tags(str(msg_obj.get("content") or ""))
+                            if r_parsed:
+                                yield {"type": "reasoning", "delta": r_parsed}
+                            if c_parsed:
+                                yield {"type": "content", "delta": c_parsed}
+                            return
+
+                        async for raw_line in resp.aiter_lines():
+                            line = raw_line.strip()
+                            if not line or line.startswith(":"):
+                                continue
+                            if line.startswith("data:"):
+                                data_str = line[5:].strip()
+                            else:
+                                continue
+                            if data_str == "[DONE]":
+                                break
+                            try:
+                                chunk = json.loads(data_str)
+                            except Exception:
+                                continue
+                            if isinstance(chunk, dict) and chunk.get("error"):
+                                err_obj = chunk["error"]
+                                err_detail = err_obj.get("message", str(err_obj)) if isinstance(err_obj, dict) else str(err_obj)
+                                raise Exception(f"模型流中断错误: {err_detail}")
+
+                            choices = chunk.get("choices") if isinstance(chunk, dict) else None
+                            if not choices or not isinstance(choices[0], dict):
+                                continue
+                            choice0 = choices[0]
+                            delta = choice0.get("delta")
+                            if not isinstance(delta, dict):
+                                delta = choice0.get("message") if isinstance(choice0.get("message"), dict) else {}
+
+                            native_r = delta.get("reasoning_content") or delta.get("reasoning") or delta.get("thought")
+                            if native_r:
+                                yield {"type": "reasoning", "delta": str(native_r)}
+
+                            c_delta = delta.get("content")
+                            if c_delta:
+                                for ev in parser.feed(str(c_delta)):
+                                    yield ev
+
+                        for ev in parser.flush():
+                            yield ev
+                        return
+            except httpx.ConnectError:
+                raise Exception(f"无法连接到中转站地址: {base_url}，请检查网络连接或地址配置。")
+            except httpx.TimeoutException:
+                raise Exception("请求大模型接口超时，建议切换响应更快模型或适当调低思考深度。")
 
     def _resolve_image_credentials(self, model: Optional[str] = None) -> Tuple[str, str, str, str]:
         """解析生图/图生图接口所需的 (raw_base, base_url, api_key, target_model)。"""

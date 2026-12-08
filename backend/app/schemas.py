@@ -318,10 +318,17 @@ class ChatLinkItem(BaseModel):
     is_official: bool = False
 
 
+ThinkingDepth = Literal["off", "balanced", "deep"]
+
+
 class ChatMessage(BaseModel):
     id: str
     role: Literal["user", "assistant"]
     content: str
+    reasoning: str = ""
+    thinking_depth: ThinkingDepth = "balanced"
+    thinking_duration_ms: int = 0
+    model_used: str = ""
     created_at: str
     links: List[ChatLinkItem] = []
     search_query: str = ""
@@ -367,6 +374,9 @@ class ChatSendRequest(BaseModel):
     message: str
     enable_web_search: Optional[bool] = None
     search_query: Optional[str] = None
+    thinking_depth: ThinkingDepth = "balanced"
+    model: Optional[str] = None
+    truncate_from_index: Optional[int] = Field(default=None, ge=0)
     workbench_context: Optional[ChatWorkbenchContext] = None
 
 

@@ -827,6 +827,19 @@ async def send_chat_message(session_id: str, req: ChatSendRequest):
     return await chat_svc.send_message(session_id, req)
 
 
+@app.post("/api/chat/sessions/{session_id}/messages/stream")
+async def stream_chat_message(session_id: str, req: ChatSendRequest):
+    return StreamingResponse(
+        chat_svc.stream_message(session_id, req),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
 @app.post("/api/chat/search-links", response_model=List[ChatLinkItem])
 async def search_chat_links(req: ChatSearchLinksRequest):
     return await chat_svc.search_candidate_links(req.query, limit=req.limit)
